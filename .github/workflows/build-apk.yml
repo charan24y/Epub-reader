@@ -5,8 +5,6 @@ on:
   push:
     tags:
       - "v*"
-    paths:
-      - ".github/workflows/build-apk.yml"
 
 jobs:
   build-apk:
