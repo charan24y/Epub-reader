@@ -21,21 +21,22 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Setup Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "21"
 
       - name: Prepare web assets & Capacitor Android project
         run: |
           mkdir -p www
-          cp index.html style.css app.js manifest.json sw.js sample-book.epub www/
+          cp index.html website.html style.css app.js manifest.json sw.js sample-book.epub www/
           cp -r lib icons www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Lumina Reader" "com.lumina.epubreader" --web-dir www
           npx cap add android
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
