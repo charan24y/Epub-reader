@@ -6,5 +6,8 @@ Thumbs.db
 .idea/
 dist/
 .lumina_data/
+.vercel/
 omniscient-reader.epub
 
+
+.vercel
