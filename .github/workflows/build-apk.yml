@@ -21,14 +21,17 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "21"
+          java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Prepare web assets & Capacitor Android project
         run: |
@@ -36,7 +39,7 @@ jobs:
           cp index.html website.html style.css app.js manifest.json sw.js sample-book.epub www/
           cp -r lib icons www/
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Lumina Reader" "com.lumina.epubreader" --web-dir www
           npx cap add android
           npx cap sync android
