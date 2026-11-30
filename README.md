@@ -1,15 +1,21 @@
-# 📖 Lumina EPUB Reader (Personal & Open Source)
+<div align="center">
+  <img src="icons/icon-512.png" alt="Lumina EPUB Reader" width="160" style="border-radius: 36px; box-shadow: 0 12px 32px rgba(30, 58, 138, 0.45);" />
+  <h1>Lumina EPUB Reader</h1>
+  <p><strong>A lightweight, distraction-free, privacy-first personal EPUB reader designed for maximum reading comfort and convenience.</strong></p>
 
-A lightweight, distraction-free, privacy-first personal EPUB reader designed for maximum reading comfort and convenience.
-
-![Lumina Reader](icons/icon.svg)
+  <p>
+    <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Web%20%7C%20PWA-blue?style=flat-square" alt="Platform" />
+    <img src="https://img.shields.io/badge/Offline-100%25%20Local-purple?style=flat-square" alt="Offline" />
+    <img src="https://img.shields.io/badge/License-MIT-emerald?style=flat-square" alt="License" />
+  </p>
+</div>
 
 ---
 
 ## ⚡ 3 Ways to Run as an App
 
 ### 1. 🪟 Instant Native Desktop Mode (Windows)
-Double-click **`Lumina-App.bat`**.
+Double-click **`Lumina-App.bat`** (or the **Lumina EPUB Reader** desktop shortcut).
 It starts the local reader and launches it in a **clean, borderless standalone desktop window** (no browser address bar, no tabs, native taskbar presence).
 
 ### 2. 📱 Install as a Native PWA (Progressive Web App)
@@ -79,7 +85,11 @@ Since Lumina is 100% client-side, enabling **GitHub Pages** (Settings > Pages > 
 │   ├── epub.min.js     # ePub.js rendering engine
 │   └── jszip.min.js    # In-memory ZIP extractor
 └── icons/
-    └── icon.svg        # App icon
+    ├── app.ico         # Windows desktop icon
+    ├── logo.png        # High-res master icon
+    ├── icon-512.png    # 512x512 PWA & GitHub icon
+    ├── icon-192.png    # 192x192 UI & mobile icon
+    └── favicon.png     # Browser tab favicon
 ```
 
 ---

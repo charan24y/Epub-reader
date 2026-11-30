@@ -111,6 +111,20 @@ html, body {
   gap: 8px;
 }
 
+.app-logo-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  margin-right: 4px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.app-logo-badge:hover {
+  transform: scale(1.08);
+}
+
 .book-info-header {
   margin-left: 12px;
   display: flex;
