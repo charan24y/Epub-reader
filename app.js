@@ -126,6 +126,7 @@ let currentChapterLabel = "";
 let isFallbackMode = false;
 let fallbackZip = null;
 let fallbackChapters = [];
+let fallbackTitlesMap = {};
 let fallbackCurrentChapterIndex = 0;
 
 // Text-to-Speech State
@@ -475,6 +476,22 @@ async function openBookWithDirectZipExtractor(record) {
 
     const zip = await JSZip.loadAsync(record.fileData.slice(0));
 
+    // Try to extract real chapter titles from toc.ncx or nav.xhtml
+    fallbackTitlesMap = {};
+    try {
+      const ncxFile = zip.file("OEBPS/toc.ncx") || zip.file("toc.ncx");
+      if (ncxFile) {
+        const ncxText = await ncxFile.async("string");
+        const navRegex = /<navPoint[^>]*>[\s\S]*?<text>(.*?)<\/text>[\s\S]*?<content\s+src=["']([^"']+)["']/gi;
+        let m;
+        while ((m = navRegex.exec(ncxText)) !== null) {
+          const title = m[1].trim();
+          const src = m[2].split("#")[0].split("/").pop();
+          fallbackTitlesMap[src] = title;
+        }
+      }
+    } catch (_) {}
+
     // Find all readable chapters (.xhtml, .html)
     const chapterFiles = [];
     zip.forEach((path, file) => {
@@ -502,8 +519,8 @@ async function openBookWithDirectZipExtractor(record) {
       const a = document.createElement("a");
       a.className = "toc-item" + (idx === fallbackCurrentChapterIndex ? " active" : "");
       
-      const fileName = chPath.split("/").pop().replace(/\.[^/.]+$/, "");
-      const cleanTitle = fileName.replace(/^chap_0*/i, "Chapter ").replace(/[-_]/g, " ");
+      const fileName = chPath.split("/").pop();
+      const cleanTitle = titlesMap[fileName] || fileName.replace(/\.[^/.]+$/, "").replace(/^chap_0*/i, "Chapter ").replace(/[-_]/g, " ");
       a.textContent = cleanTitle;
       
       a.onclick = (e) => {
@@ -617,8 +634,8 @@ async function loadFallbackChapter(index) {
   }
 
   // Update header and footer
-  const fileName = chPath.split("/").pop().replace(/\.[^/.]+$/, "");
-  const cleanTitle = fileName.replace(/^chap_0*/i, "Chapter ").replace(/[-_]/g, " ");
+  const fileName = chPath.split("/").pop();
+  const cleanTitle = fallbackTitlesMap[fileName] || fileName.replace(/\.[^/.]+$/, "").replace(/^chap_0*/i, "Chapter ").replace(/[-_]/g, " ");
   currentChapterLabel = cleanTitle;
   currentChapterTitle.textContent = "• " + currentChapterLabel;
   footerChapterName.textContent = currentChapterLabel;
