@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <title>Lumina EPUB Reader — Desktop, Web &amp; Mobile App</title>
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --bg: #060a14;
+      --surface: rgba(17, 25, 45, 0.72);
+      --surface-solid: #11192d;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --gold: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Aurora */
+    .aurora {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(60% 45% at 20% 10%, rgba(37, 99, 235, 0.22), transparent 70%),
+        radial-gradient(50% 40% at 85% 20%, rgba(124, 58, 237, 0.18), transparent 70%),
+        radial-gradient(45% 40% at 50% 90%, rgba(14, 165, 233, 0.14), transparent 70%);
+    }
+
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(6, 10, 20, 0.76);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+    .brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.94rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.16s, box-shadow 0.16s, background 0.16s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-sm { padding: 8px 16px; font-size: 0.85rem; border-radius: 10px; }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #ffffff;
+      box-shadow: 0 8px 26px rgba(37, 99, 235, 0.4);
+    }
+    .btn-apk {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #ffffff;
+      box-shadow: 0 8px 26px rgba(16, 185, 129, 0.32);
+    }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent); }
+
+    /* Hero */
+    .hero {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 76px 24px 56px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 6px 14px;
+      border-radius: 99px;
+      margin-bottom: 24px;
+    }
+    .hero-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 24px;
+      box-shadow: 0 18px 46px rgba(37, 99, 235, 0.48);
+      margin: 0 auto 24px;
+      display: block;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      margin-bottom: 18px;
+      background: linear-gradient(to bottom right, #ffffff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      max-width: 640px;
+      margin: 0 auto 32px;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+    .hero-ctas {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 54px;
+    }
+
+    /* Interactive Shelf Preview */
+    .preview-shell {
+      max-width: 940px;
+      margin: 0 auto;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      text-align: left;
+    }
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.65);
+    }
+    .dots { display: flex; gap: 7px; }
+    .dots span { width: 11px; height: 11px; border-radius: 50%; background: rgba(148,163,184,0.3); }
+    .preview-body {
+      padding: 28px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 20px;
+    }
+    .mini-book {
+      border-radius: 12px;
+      padding: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+    }
+    .mini-cover {
+      aspect-ratio: 2/3;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: Georgia, serif;
+      font-weight: 700;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.4);
+      position: relative;
+      overflow: hidden;
+    }
+    .mini-cover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(0,0,0,0.28) 0%, rgba(255,255,255,0.2) 6%, transparent 15%);
+    }
+
+    /* Sections */
+    .section {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 64px 24px;
+    }
+    .section-title {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .section-title h2 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+    .section-title p { color: var(--muted); }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 22px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+      backdrop-filter: blur(14px);
+    }
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .card h3 { font-size: 1.12rem; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 0.92rem; }
+    .card .btn { margin-top: 18px; width: 100%; }
+
+    .code-box {
+      margin-top: 14px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+
+    footer {
+      text-align: center;
+      padding: 36px 24px 48px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    @media (max-width: 640px) {
+      .nav-links a.hide-sm { display: none; }
+      .hero { padding-top: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <nav>
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <img src="icons/icon-192.png" alt="Lumina">
+        <span>Lumina Reader</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features" class="hide-sm">Features</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener" class="hide-sm">GitHub</a>
+        <a href="index.html" class="btn btn-primary btn-sm">Open Web Reader</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <img src="icons/icon-192.png" alt="Lumina App Icon" class="hero-icon">
+    <div class="hero-badge">Open Source &bull; 100% Offline &bull; Desktop, Web &amp; Mobile</div>
+    <h1>Your Sanctuary for Effortless EPUB Reading.</h1>
+    <p>A distraction-free 3D bookshelf, 5 eye-care themes, built-in audio narration, and instant support for massive 500+ chapter novels — with zero ads or cloud tracking.</p>
+
+    <div class="hero-ctas">
+      <a href="index.html" class="btn btn-primary">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        Launch Web &amp; Mobile App
+      </a>
+      <a href="#download" class="btn btn-apk">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        Download Android APK / Install
+      </a>
+      <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener" class="btn btn-ghost">
+        View Source on GitHub
+      </a>
+    </div>
+
+    <div class="preview-shell" aria-label="Bookshelf preview">
+      <div class="preview-bar">
+        <div class="dots"><span></span><span></span><span></span></div>
+        <span style="font-size: 0.78rem; color: var(--muted); font-weight: 600;">Lumina 3D Bookshelf</span>
+        <span style="font-size: 0.75rem; color: var(--accent);">Offline Ready</span>
+      </div>
+      <div class="preview-body">
+        <div class="mini-book">
+          <div class="mini-cover" style="background: linear-gradient(145deg, #1e3a8a, #3b82f6);">
+            <span>Omniscient Reader's Viewpoint</span>
+            <span style="font-size: 0.7rem; opacity: 0.85;">Sing-shong</span>
+          </div>
+          <div style="font-size: 0.84rem; font-weight: 700;">553 Chapters</div>
+          <div style="font-size: 0.74rem; color: var(--accent);">Instant chapter load</div>
+        </div>
+        <div class="mini-book">
+          <div class="mini-cover" style="background: linear-gradient(145deg, #7c2d12, #ea580c);">
+            <span>Warm Sepia &amp; Sage Themes</span>
+            <span style="font-size: 0.7rem; opacity: 0.85;">5 Palettes</span>
+          </div>
+          <div style="font-size: 0.84rem; font-weight: 700;">Eye Comfort</div>
+          <div style="font-size: 0.74rem; color: var(--muted);">Accessible typography</div>
+        </div>
+        <div class="mini-book">
+          <div class="mini-cover" style="background: linear-gradient(145deg, #064e3b, #10b981);">
+            <span>Read Aloud Narration</span>
+            <span style="font-size: 0.7rem; opacity: 0.85;">0.8x – 1.8x</span>
+          </div>
+          <div style="font-size: 0.84rem; font-weight: 700;">Built-in TTS</div>
+          <div style="font-size: 0.74rem; color: var(--muted);">Hands-free listening</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section" id="features">
+    <div class="section-title">
+      <h2>Designed for Real Readers</h2>
+      <p>Zero bloat. Every feature exists to keep you immersed in your books.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="13" y2="12"></line></svg>
+        </div>
+        <h3>3D Bookshelf &amp; Progress</h3>
+        <p>Your books, cover art, favorites, bookmarks, and exact reading position are stored privately inside your device.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line></svg>
+        </div>
+        <h3>5 Calibrated Themes</h3>
+        <p>Switch seamlessly between Day, Warm Sepia, Sage Botanical, Nord Slate, and Midnight OLED for any lighting.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+        </div>
+        <h3>Accessible &amp; Audio-Ready</h3>
+        <p>Includes high-legibility font mode, adjustable spacing, touch swipe gestures, keyboard shortcuts, and Read Aloud TTS.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="download">
+    <div class="section-title">
+      <h2>Get Lumina on Every Device</h2>
+      <p>Use it on Android, iPhone, Windows, or any browser.</p>
+    </div>
+    <div class="grid-3">
+      <!-- Android APK -->
+      <div class="card">
+        <div class="card-icon" style="background: rgba(16, 185, 129, 0.16); color: #10b981;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+        </div>
+        <h3>Android APK (GitHub Release)</h3>
+        <p>Download the Android <code>.apk</code> built via GitHub Actions Capacitor workflow from your repository Releases page.</p>
+        <a href="https://github.com/charan24y/Epub-reader/releases/latest" target="_blank" rel="noopener" class="btn btn-apk">
+          Download APK from Releases
+        </a>
+      </div>
+
+      <!-- Instant Mobile App (PWA) -->
+      <div class="card">
+        <div class="card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+        </div>
+        <h3>Install Mobile App (Android &amp; iOS)</h3>
+        <p>Installs directly onto your phone's Home Screen with full offline reading &amp; no app store needed.</p>
+        <button type="button" id="btnInstallMobilePwa" class="btn btn-primary">
+          Install on Phone Now
+        </button>
+        <p id="pwaHint" style="font-size: 0.78rem; margin-top: 10px; color: var(--muted);"></p>
+      </div>
+
+      <!-- Windows Desktop App -->
+      <div class="card">
+        <div class="card-icon" style="background: rgba(99, 102, 241, 0.16); color: #818cf8;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+        </div>
+        <h3>Windows Desktop App</h3>
+        <p>Clone from GitHub and double-click <code>Lumina.pyw</code> for a silent native window with zero browser bars.</p>
+        <div class="code-box">pip install -r requirements.txt<br>python app.py</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Lumina EPUB Reader &bull; Open Source (MIT) &bull; <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener">GitHub Repository</a> &bull; <a href="index.html">Open Reader App</a></p>
+  </footer>
+
+  <script>
+    let deferredPrompt = null;
+    const btnInstall = document.getElementById("btnInstallMobilePwa");
+    const pwaHint = document.getElementById("pwaHint");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      pwaHint.textContent = "Ready! Tap above to install Lumina to your device.";
+    });
+
+    btnInstall.addEventListener("click", async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        window.location.href = "index.html";
+      }
+    });
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "127.0.0.1" && location.hostname !== "localhost") {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

@@ -144,6 +144,7 @@ let ttsCurrentIndex = 0;
 let toastTimer = null;
 let lastFocusedBeforeModal = null;
 let dragDepth = 0;
+let currentShelfFilter = "all";
 
 // ==========================================
 // 3. UI References
@@ -157,6 +158,7 @@ const readerView = document.getElementById("readerView");
 const shelfSearchInput = document.getElementById("shelfSearchInput");
 const btnShelfImport = document.getElementById("btnShelfImport");
 const btnShelfSettings = document.getElementById("btnShelfSettings");
+const btnMobileModal = document.getElementById("btnMobileModal");
 const heroBookSection = document.getElementById("heroBookSection");
 const heroAmbientBg = document.getElementById("heroAmbientBg");
 const heroCoverWrap = document.getElementById("heroCoverWrap");
@@ -184,6 +186,8 @@ const viewerEl = document.getElementById("viewer");
 const tocDrawer = document.getElementById("tocDrawer");
 const settingsDrawer = document.getElementById("settingsDrawer");
 const shortcutsModal = document.getElementById("shortcutsModal");
+const mobileModal = document.getElementById("mobileModal");
+const btnCloseMobile = document.getElementById("btnCloseMobile");
 const backdrop = document.getElementById("backdrop");
 const dragOverlay = document.getElementById("dragOverlay");
 const tocList = document.getElementById("tocList");
@@ -329,7 +333,10 @@ function createCoverInnerHtml(book) {
   const grad = getCoverGradient(book.title || "Lumina");
   return `
     <div class="procedural-cover" style="background: ${grad};">
-      <div class="procedural-cover-title">${escapeHtml(book.title || "Untitled Book")}</div>
+      <div>
+        <div class="procedural-cover-crest"></div>
+        <div class="procedural-cover-title">${escapeHtml(book.title || "Untitled Book")}</div>
+      </div>
       <div class="procedural-cover-author">${escapeHtml(book.author || "Unknown Author")}</div>
     </div>
   `;
@@ -340,15 +347,19 @@ async function renderBookshelf(filterText = "") {
   allBooks.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
 
   const query = filterText.trim().toLowerCase();
-  const books = query
-    ? allBooks.filter((b) =>
-        (b.title || "").toLowerCase().includes(query) ||
-        (b.author || "").toLowerCase().includes(query)
-      )
-    : allBooks;
+  const books = allBooks.filter((b) => {
+    if (query) {
+      const match = (b.title || "").toLowerCase().includes(query) || (b.author || "").toLowerCase().includes(query);
+      if (!match) return false;
+    }
+    if (currentShelfFilter === "reading") return (b.percentage || 0) > 0 || (b.chapterIndex || 0) > 0;
+    if (currentShelfFilter === "favorites") return !!b.isFavorite;
+    if (currentShelfFilter === "unread") return (b.percentage || 0) === 0 && (b.chapterIndex || 0) === 0;
+    return true;
+  });
 
-  // Render Hero Spotlight Card (hide while filtering if no matches, or show top recent book)
-  if (!query && allBooks.length > 0) {
+  // Render Hero Spotlight Card
+  if (!query && currentShelfFilter === "all" && allBooks.length > 0) {
     const heroBook = allBooks[0];
     heroBookSection.style.display = "block";
     heroCoverWrap.innerHTML = createCoverInnerHtml(heroBook);
@@ -382,19 +393,27 @@ async function renderBookshelf(filterText = "") {
   shelfCountBadge.textContent = `${books.length} ${books.length === 1 ? "book" : "books"}`;
   shelfGrid.innerHTML = "";
 
-  books.forEach((book) => {
+  books.forEach((book, idx) => {
     const card = document.createElement("div");
     card.className = "book-card";
+    card.style.animationDelay = `${Math.min(idx * 45, 360)}ms`;
     card.setAttribute("tabindex", "0");
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", `Open ${book.title || "Untitled"}, ${book.percentage || 0}% read`);
 
+    const isFav = !!book.isFavorite;
+    const isStarted = (book.percentage || 0) > 0 || (book.chapterIndex || 0) > 0;
+
     card.innerHTML = `
+      <button type="button" class="book-fav-btn ${isFav ? "is-fav" : ""}" title="${isFav ? "Remove from Favorites" : "Add to Favorites"}" aria-label="Favorite ${escapeHtml(book.title || "Book")}">
+        &#9733;
+      </button>
       <button type="button" class="book-delete-btn" title="Remove Book" aria-label="Remove ${escapeHtml(book.title || "Book")}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
       </button>
       <div class="book-cover-3d">
         ${createCoverInnerHtml(book)}
+        <span class="cover-hover-badge">${isStarted ? "Resume &rarr;" : "Read &rarr;"}</span>
         ${(book.percentage || 0) > 0 ? `<div class="cover-progress-strip"><div class="cover-progress-fill" style="width:${book.percentage}%"></div></div>` : ""}
       </div>
       <div class="book-card-meta">
@@ -408,15 +427,24 @@ async function renderBookshelf(filterText = "") {
 
     const openThisBook = () => openBookFromRecord(book);
     card.onclick = (e) => {
-      if (e.target.closest(".book-delete-btn")) return;
+      if (e.target.closest(".book-delete-btn") || e.target.closest(".book-fav-btn")) return;
       openThisBook();
     };
     card.onkeydown = (e) => {
       if (e.key === "Enter" || e.key === " ") {
-        if (e.target.closest(".book-delete-btn")) return;
+        if (e.target.closest(".book-delete-btn") || e.target.closest(".book-fav-btn")) return;
         e.preventDefault();
         openThisBook();
       }
+    };
+
+    const favBtn = card.querySelector(".book-fav-btn");
+    favBtn.onclick = async (e) => {
+      e.stopPropagation();
+      book.isFavorite = !book.isFavorite;
+      await dbSaveBook(book);
+      await renderBookshelf(shelfSearchInput.value);
+      showToast(book.isFavorite ? `Starred "${book.title}"` : `Unstarred "${book.title}"`);
     };
 
     const delBtn = card.querySelector(".book-delete-btn");
@@ -433,6 +461,14 @@ async function renderBookshelf(filterText = "") {
 
     shelfGrid.appendChild(card);
   });
+
+  if (books.length === 0 && currentShelfFilter !== "all") {
+    const emptyMsg = document.createElement("p");
+    emptyMsg.className = "empty-hint";
+    emptyMsg.style.gridColumn = "1 / -1";
+    emptyMsg.textContent = `No books in "${currentShelfFilter}" yet.`;
+    shelfGrid.appendChild(emptyMsg);
+  }
 
   // Always show inviting "+ Add EPUB" card at the end of shelf
   const addCard = document.createElement("button");
@@ -1052,6 +1088,26 @@ async function loadFallbackChapter(index) {
         frame.contentWindow.scrollTo(0, 0);
         frame.contentWindow.addEventListener("keyup", handleKeyboardNav);
 
+        // Mobile touch swipe navigation between chapters
+        let touchStartX = 0;
+        let touchStartY = 0;
+        doc.addEventListener("touchstart", (e) => {
+          if (e.changedTouches && e.changedTouches[0]) {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+          }
+        }, { passive: true });
+        doc.addEventListener("touchend", (e) => {
+          if (e.changedTouches && e.changedTouches[0]) {
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = Math.abs(e.changedTouches[0].screenY - touchStartY);
+            if (Math.abs(dx) > 70 && dy < 50) {
+              if (dx < 0) nextPage();
+              else prevPage();
+            }
+          }
+        }, { passive: true });
+
         const text = (doc.body && doc.body.innerText) ? doc.body.innerText.trim() : "";
         const wordCount = text ? text.split(/\s+/).length : 0;
         const mins = Math.max(1, Math.round(wordCount / 220));
@@ -1315,7 +1371,7 @@ function handleKeyboardNav(e) {
     case "Escape":
       if (tocDrawer.classList.contains("open") || settingsDrawer.classList.contains("open")) {
         closeAllDrawers();
-      } else if (shortcutsModal.classList.contains("open")) {
+      } else if (shortcutsModal.classList.contains("open") || mobileModal.classList.contains("open")) {
         closeAllModals();
       } else if (document.body.classList.contains("fullscreen-mode")) {
         toggleFullscreen();
@@ -1596,10 +1652,30 @@ function setupEventListeners() {
   btnCloseToc.onclick = closeAllDrawers;
   btnCloseSettings.onclick = closeAllDrawers;
   btnCloseShortcuts.onclick = closeAllModals;
+  if (btnMobileModal) {
+    btnMobileModal.onclick = () => {
+      closeAllDrawers();
+      openModal(mobileModal);
+    };
+  }
+  if (btnCloseMobile) btnCloseMobile.onclick = closeAllModals;
   btnShowShortcuts.onclick = () => {
     closeAllDrawers();
     openModal(shortcutsModal);
   };
+
+  // Shelf Filter Tabs
+  document.querySelectorAll("#shelfFilterTabs .filter-tab").forEach((tab) => {
+    tab.onclick = () => {
+      currentShelfFilter = tab.dataset.filter;
+      document.querySelectorAll("#shelfFilterTabs .filter-tab").forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle("active", active);
+        t.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      renderBookshelf(shelfSearchInput.value);
+    };
+  });
 
   backdrop.onclick = () => {
     closeAllDrawers();
@@ -1783,6 +1859,10 @@ function openModal(modal) {
 function closeAllModals() {
   shortcutsModal.classList.remove("open");
   shortcutsModal.setAttribute("aria-hidden", "true");
+  if (mobileModal) {
+    mobileModal.classList.remove("open");
+    mobileModal.setAttribute("aria-hidden", "true");
+  }
   backdrop.classList.remove("active");
   if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
     lastFocusedBeforeModal.focus();

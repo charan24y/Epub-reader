@@ -12,7 +12,7 @@
 
 ---
 
-## ⚡ Quick Start (3 Simple Commands)
+## ⚡ Quick Start
 
 ```bash
 git clone https://github.com/charan24y/Epub-reader.git
@@ -21,7 +21,9 @@ pip install -r requirements.txt
 python app.py
 ```
 
-*(Tip on Windows: use `pythonw app.py` for zero terminal window, or open `index.html` via any local web server / GitHub Pages.)*
+- **Windows 1-Click Launcher:** Double-click **`Lumina.pyw`** (opens the native desktop window with zero console box).
+- **Web & Mobile Website:** Open **`website.html`** (or enable GitHub Pages) to use the reader on Android/iOS browsers or install it to your phone's Home Screen.
+- **Android APK:** Trigger the **Build Android APK** workflow under the repository's **Actions** tab (or push a `v*` tag to auto-publish an APK under **Releases**).
 
 ---
 

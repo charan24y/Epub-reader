@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
   <title>Lumina - Personal EPUB Reader</title>
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -16,6 +16,7 @@
        VIEW 1: BOOKSHELF HOME SCREEN (Default Startup View)
        ========================================================= -->
   <div class="bookshelf-view" id="bookshelfView">
+    <div class="shelf-aurora" aria-hidden="true"></div>
     <header class="shelf-header" role="banner">
       <div class="shelf-brand">
         <img src="icons/icon-192.png" alt="Lumina Logo" class="shelf-logo">
@@ -38,6 +39,11 @@
           <button type="button" class="theme-dot dot-slate" data-theme="theme-slate" title="Slate" aria-label="Slate theme"></button>
           <button type="button" class="theme-dot dot-midnight" data-theme="theme-midnight" title="Midnight" aria-label="Midnight theme"></button>
         </div>
+
+        <button type="button" class="icon-btn mobile-pill-btn" id="btnMobileModal" title="Website, Mobile & APK" aria-label="Get Lumina on Mobile and Web">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+          <span class="btn-text">Mobile / APK</span>
+        </button>
 
         <button type="button" class="btn btn-primary" id="btnShelfImport">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -87,7 +93,15 @@
             <h2>Your Shelf</h2>
             <span class="shelf-count-badge" id="shelfCountBadge">0 books</span>
           </div>
-          <span class="shelf-drop-hint">Tip: Drag &amp; drop any <code>.epub</code> file anywhere</span>
+
+          <div class="shelf-filter-tabs" id="shelfFilterTabs" role="tablist" aria-label="Filter bookshelf">
+            <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="filter-tab" data-filter="reading" role="tab" aria-selected="false">Reading</button>
+            <button type="button" class="filter-tab" data-filter="favorites" role="tab" aria-selected="false">Favorites &#9733;</button>
+            <button type="button" class="filter-tab" data-filter="unread" role="tab" aria-selected="false">Unread</button>
+          </div>
+
+          <span class="shelf-drop-hint">Tip: Drag &amp; drop any <code>.epub</code> anywhere</span>
         </div>
 
         <div class="shelf-grid" id="shelfGrid" role="list">
@@ -330,6 +344,41 @@
           <tr><td>Font Size</td><td><kbd>+</kbd> / <kbd>-</kbd></td></tr>
           <tr><td>Close Menus / Exit Focus</td><td><kbd>Esc</kbd></td></tr>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile / Website / APK Modal -->
+  <div class="modal" id="mobileModal" role="dialog" aria-modal="true" aria-labelledby="mobileModalTitle" aria-hidden="true">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="mobileModalTitle">Lumina on Mobile &amp; Web</h3>
+        <button type="button" class="close-btn" id="btnCloseMobile" aria-label="Close Mobile Modal">&times;</button>
+      </div>
+      <div class="modal-body mobile-modal-body">
+        <div class="mobile-option-card">
+          <div>
+            <h4>1. Download Android APK</h4>
+            <p>Built automatically via GitHub Actions (Capacitor). Grab the latest release APK from GitHub Releases.</p>
+          </div>
+          <a href="https://github.com/charan24y/Epub-reader/releases/latest" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Download APK</a>
+        </div>
+
+        <div class="mobile-option-card">
+          <div>
+            <h4>2. Official Website &amp; Mobile Web App</h4>
+            <p>Open <code>website.html</code> (or your GitHub Pages URL) on Android Chrome or iOS Safari and tap <strong>Add to Home Screen</strong> for a full offline mobile app.</p>
+          </div>
+          <a href="website.html" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Website</a>
+        </div>
+
+        <div class="mobile-option-card">
+          <div>
+            <h4>3. Windows 1-Click Launcher</h4>
+            <p>Double-click <code>Lumina.pyw</code> inside your project folder anytime to open the silent desktop app.</p>
+          </div>
+          <span class="val-badge">Lumina.pyw</span>
+        </div>
       </div>
     </div>
   </div>
