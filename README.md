@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="icons/icon-512.png" alt="Lumina EPUB Reader" width="160" style="border-radius: 36px; box-shadow: 0 12px 32px rgba(30, 58, 138, 0.45);" />
+  <img src="icons/icon-512.png" alt="Lumina EPUB Reader" width="140" />
   <h1>Lumina EPUB Reader</h1>
-  <p><strong>A lightweight, distraction-free, privacy-first personal EPUB reader designed for maximum reading comfort and convenience.</strong></p>
+  <p><strong>A sleek, distraction-free, offline-first personal EPUB reader with a 3D bookshelf &amp; native desktop window.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Web%20%7C%20PWA-blue?style=flat-square" alt="Platform" />
+    <img src="https://img.shields.io/badge/Desktop-Python%20WebView2-blue?style=flat-square" alt="Desktop" />
     <img src="https://img.shields.io/badge/Offline-100%25%20Local-purple?style=flat-square" alt="Offline" />
     <img src="https://img.shields.io/badge/License-MIT-emerald?style=flat-square" alt="License" />
   </p>
@@ -12,87 +12,64 @@
 
 ---
 
-## ⚡ 3 Ways to Run as an App
+## ⚡ Quick Start (3 Simple Commands)
 
-### 1. 🪟 Instant Native Desktop Mode (Windows)
-Double-click **`Lumina-App.bat`** (or the **Lumina EPUB Reader** desktop shortcut).
-It starts the local reader and launches it in a **clean, borderless standalone desktop window** (no browser address bar, no tabs, native taskbar presence).
+```bash
+git clone https://github.com/charan24y/Epub-reader.git
+cd Epub-reader
+pip install -r requirements.txt
+python app.py
+```
 
-### 2. 📱 Install as a Native PWA (Progressive Web App)
-1. Open `http://localhost:8085/index.html` in Microsoft Edge, Google Chrome, or Brave.
-2. Click the **"Install Lumina"** icon in the address bar (or Menu > *Apps* > *Install Lumina EPUB Reader*).
-3. It installs directly to your **Windows Start Menu, Desktop, and Taskbar** as a standalone app!
-
-### 3. 🌐 GitHub Pages (Zero-Server Cloud Host)
-Since Lumina is 100% client-side, enabling **GitHub Pages** (Settings > Pages > Deploy from branch `main`) lets you access your personal reader from any phone, tablet, or PC worldwide!
+*(Tip on Windows: use `pythonw app.py` for zero terminal window, or open `index.html` via any local web server / GitHub Pages.)*
 
 ---
 
-## ✨ Convenience Features
+## ✨ Key Features
 
-- 📁 **Zero-Friction Import**: Drag & drop any `.epub` file onto the window, or click **"Choose EPUB File"**.
-- 📚 **Persistent Bookshelf (IndexedDB)**: Your imported books are stored directly in your browser's private offline storage. No re-uploading needed when you return.
-- ⏱️ **Auto-Resume & Reading Progress**: Remembers your exact sentence/reading location, percentage, and active chapter across sessions.
-- 🎨 **4 Calibrated Visual Themes**:
-  - **Day:** High-contrast crisp white for daylight reading.
-  - **Sepia:** Warm amber paper tone that minimizes blue light strain.
-  - **Slate:** Elegant dark theme with muted contrast.
-  - **Midnight:** 100% true pitch black contrast for OLED screens and nighttime reading.
-- 🔤 **Fluid Typography**:
-  - Fonts: Serif (Georgia/Merriweather), Modern Sans (Segoe UI/Inter), Monospace.
-  - Font size step controls (`A-` and `A+`) and precision slider.
-  - Line spacing: Compact (1.3), Normal (1.6), and Relaxed (2.0).
-  - Content width: Narrow (640px), Comfort (840px), and Wide (1100px).
-  - Page flow: Paginated (book spread) or Continuous vertical scroll.
-- 🔊 **Text-to-Speech (Read Aloud)**: Hands-free listening using the browser's native Speech Synthesis API, with speed control (0.8x to 1.5x) and sentence tracking.
-- 📑 **Interactive Table of Contents**: Collapsible sidebar with instant chapter jumping and active chapter highlighting.
-- 🔖 **Bookmark System**: Press `D` or click the bookmark ribbon to save notable passages.
-- ⌨️ **Keyboard Controls**: Complete keyboard accessibility for distraction-free reading without touching a mouse.
+- 📚 **3D Bookshelf Home Screen:** Opens straight to your personal library with a **Continue Reading** spotlight card, real extracted cover art, procedural hardcover covers, and instant search.
+- 📖 **Handles Any Size Book:** Dual reading engine (`ePub.js` + fast direct ZIP chapter extractor) effortlessly opens everything from short guides to 550+ chapter web novels with inline images & cover art.
+- 🎨 **5 Calibrated Themes:** **Day**, **Sepia**, **Sage**, **Slate**, and **Midnight OLED** — switchable from both the bookshelf and the reader.
+- ♿ **Accessible Typography:** Choose **Serif**, **Sans**, **Accessible** (`Verdana/Tahoma`), or **Mono**, adjust font size (`+`/`-`), line spacing, page width, text alignment, and use full keyboard navigation.
+- 🔊 **Built-in Read Aloud (TTS):** Hands-free chapter narration with adjustable speed (`0.8x`–`1.8x`).
+- 💾 **100% Private & Persistent:** Books, covers, reading progress, and bookmarks stay locally on your device.
 
 ---
 
-## ⌨️ Keyboard Shortcuts Reference
+## ⌨️ Keyboard Shortcuts
 
 | Key | Action |
 | :--- | :--- |
-| `→` or `Space` or `J` | Next Page / Advance |
-| `←` or `Shift+Space` or `K` | Previous Page |
-| `T` | Toggle Table of Contents |
-| `B` | Open Bookshelf / Library |
-| `S` | Toggle Reading Settings (Theme, Font, Size) |
-| `F` | Immersive Fullscreen (hides all headers/footers) |
-| `R` | Toggle Read Aloud (Text-to-Speech) |
-| `D` | Bookmark / Unbookmark Current Page |
-| `Esc` | Close any open drawer or modal |
+| `→` / `J` | Next Chapter / Page |
+| `←` / `K` | Previous Chapter / Page |
+| `Space` / `Shift+Space` | Scroll Down / Up |
+| `B` | Back to Bookshelf |
+| `T` | Toggle Contents &amp; Chapter Search |
+| `S` | Toggle Appearance &amp; Accessibility |
+| `F` | Focus Mode (Fullscreen) |
+| `R` | Read Aloud (Text-to-Speech) |
+| `D` | Bookmark Current Spot |
+| `+` / `-` | Increase / Decrease Font Size |
+| `Esc` | Close Drawer / Exit Focus Mode |
 
 ---
 
-## 🛠️ Project Structure
+## 📁 Clean Project Structure
 
 ```text
-├── index.html          # Main application interface
-├── app.js              # Reader logic, IndexedDB & TTS
-├── style.css           # Modern CSS styling & 4 color themes
-├── sw.js               # Service Worker for offline PWA installation
-├── manifest.json       # PWA Application manifest
-├── Lumina-App.bat      # Native desktop app launcher
-├── start-reader.bat    # Local server launcher
-├── server.py           # Lightweight Python static server
-├── main.js             # Electron desktop wrapper
-├── package.json        # NPM package config & metadata
-├── sample-book.epub    # Offline starter guide
-├── lib/
-│   ├── epub.min.js     # ePub.js rendering engine
-│   └── jszip.min.js    # In-memory ZIP extractor
-└── icons/
-    ├── app.ico         # Windows desktop icon
-    ├── logo.png        # High-res master icon
-    ├── icon-512.png    # 512x512 PWA & GitHub icon
-    ├── icon-192.png    # 192x192 UI & mobile icon
-    └── favicon.png     # Browser tab favicon
+├── app.py              # Native desktop window launcher
+├── requirements.txt    # Python dependency (pywebview)
+├── index.html          # Bookshelf Home + Reader UI
+├── style.css           # 5 themes, 3D bookshelf & layout styles
+├── app.js              # EPUB parser, IndexedDB library & TTS
+├── sample-book.epub    # Built-in starter EPUB
+├── manifest.json       # PWA manifest (for web / GitHub Pages)
+├── sw.js               # Service Worker (offline web cache)
+├── lib/                # Bundled epub.min.js & jszip.min.js
+└── icons/              # App icons (.ico, .png)
 ```
 
 ---
 
 ## 📄 License
-MIT License - Open Source & Free for Personal Use.
+MIT License — Free & Open Source.

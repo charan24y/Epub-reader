@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lumina-cache-v3';
+const CACHE_NAME = 'lumina-cache-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -8,11 +8,9 @@ const ASSETS_TO_CACHE = [
   './lib/jszip.min.js',
   './lib/epub.min.js',
   './sample-book.epub',
-  './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/favicon.png',
-  './icons/logo.png'
+  './icons/favicon.png'
 ];
 
 self.addEventListener('install', (event) => {

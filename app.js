@@ -1,7 +1,6 @@
 /**
  * Lumina EPUB Reader - Application Logic
- * Ergonomic, accessible, privacy-first open-source reader.
- * Dual rendering engines (ePub.js + Direct Zip Chapter Extractor)
+ * Bookshelf-first desktop experience + Dual-engine EPUB reader
  */
 
 // ==========================================
@@ -97,11 +96,20 @@ const THEMES = {
   "theme-sepia": { bg: "#f8f1e3", text: "#3b2d1f", accent: "#b45309", muted: "#6b5540", border: "#dccbb0", card: "#efe4ce" },
   "theme-sage":  { bg: "#edf3ed", text: "#1b2e1e", accent: "#15803d", muted: "#435c47", border: "#c8d7c8", card: "#e2ebe2" },
   "theme-slate": { bg: "#1e293b", text: "#f1f5f9", accent: "#38bdf8", muted: "#94a3b8", border: "#334155", card: "#162032" },
-  "theme-midnight": { bg: "#070708", text: "#d4d4d8", accent: "#60a5fa", muted: "#a1a1aa", border: "#27272a", card: "#111114" }
+  "theme-midnight": { bg: "#070709", text: "#e4e4e7", accent: "#60a5fa", muted: "#a1a1aa", border: "#27272a", card: "#101014" }
 };
 
+const COVER_GRADIENTS = [
+  "linear-gradient(145deg, #1e3a8a, #3b82f6)",
+  "linear-gradient(145deg, #312e81, #6366f1)",
+  "linear-gradient(145deg, #064e3b, #10b981)",
+  "linear-gradient(145deg, #7c2d12, #ea580c)",
+  "linear-gradient(145deg, #4c1d95, #8b5cf6)",
+  "linear-gradient(145deg, #831843, #ec4899)"
+];
+
 const defaultSettings = {
-  theme: "theme-light",
+  theme: "theme-slate",
   font: "Georgia, 'Times New Roman', serif",
   fontSize: 19,
   lineSpacing: 1.7,
@@ -110,6 +118,7 @@ const defaultSettings = {
 };
 
 let currentSettings = { ...defaultSettings };
+let activeView = "bookshelf"; // "bookshelf" | "reader"
 let currentBook = null;
 let currentRendition = null;
 let currentBookId = null;
@@ -134,11 +143,34 @@ let ttsParagraphs = [];
 let ttsCurrentIndex = 0;
 let toastTimer = null;
 let lastFocusedBeforeModal = null;
+let dragDepth = 0;
 
 // ==========================================
 // 3. UI References
 // ==========================================
 
+// Views
+const bookshelfView = document.getElementById("bookshelfView");
+const readerView = document.getElementById("readerView");
+
+// Bookshelf elements
+const shelfSearchInput = document.getElementById("shelfSearchInput");
+const btnShelfImport = document.getElementById("btnShelfImport");
+const btnShelfSettings = document.getElementById("btnShelfSettings");
+const heroBookSection = document.getElementById("heroBookSection");
+const heroAmbientBg = document.getElementById("heroAmbientBg");
+const heroCoverWrap = document.getElementById("heroCoverWrap");
+const heroEyebrow = document.getElementById("heroEyebrow");
+const heroBookTitle = document.getElementById("heroBookTitle");
+const heroBookAuthor = document.getElementById("heroBookAuthor");
+const heroChapterLabel = document.getElementById("heroChapterLabel");
+const heroProgressFill = document.getElementById("heroProgressFill");
+const heroProgressText = document.getElementById("heroProgressText");
+const btnHeroResume = document.getElementById("btnHeroResume");
+const shelfCountBadge = document.getElementById("shelfCountBadge");
+const shelfGrid = document.getElementById("shelfGrid");
+
+// Reader elements
 const currentBookTitle = document.getElementById("currentBookTitle");
 const currentChapterTitle = document.getElementById("currentChapterTitle");
 const footerChapterName = document.getElementById("footerChapterName");
@@ -147,23 +179,20 @@ const progressPercentage = document.getElementById("progressPercentage");
 const progressFill = document.getElementById("progressFill");
 const progressTrack = document.getElementById("progressTrack");
 const viewerEl = document.getElementById("viewer");
-const emptyStateEl = document.getElementById("emptyState");
-const readerContainerEl = document.getElementById("readerContainer");
 
 // Drawers & Modals
 const tocDrawer = document.getElementById("tocDrawer");
 const settingsDrawer = document.getElementById("settingsDrawer");
-const libraryModal = document.getElementById("libraryModal");
 const shortcutsModal = document.getElementById("shortcutsModal");
 const backdrop = document.getElementById("backdrop");
+const dragOverlay = document.getElementById("dragOverlay");
 const tocList = document.getElementById("tocList");
 const tocSearchInput = document.getElementById("tocSearchInput");
 const bookmarksList = document.getElementById("bookmarksList");
-const libraryGrid = document.getElementById("libraryGrid");
 const toastBanner = document.getElementById("toastBanner");
 
 // Buttons
-const btnLibrary = document.getElementById("btnLibrary");
+const btnBackToShelf = document.getElementById("btnBackToShelf");
 const btnToc = document.getElementById("btnToc");
 const btnAppearance = document.getElementById("btnAppearance");
 const btnTts = document.getElementById("btnTts");
@@ -174,18 +203,11 @@ const btnPrevPage = document.getElementById("btnPrevPage");
 const btnNextPage = document.getElementById("btnNextPage");
 const btnCloseToc = document.getElementById("btnCloseToc");
 const btnCloseSettings = document.getElementById("btnCloseSettings");
-const btnCloseLibrary = document.getElementById("btnCloseLibrary");
 const btnCloseShortcuts = document.getElementById("btnCloseShortcuts");
 const btnShowShortcuts = document.getElementById("btnShowShortcuts");
-const btnLoadSampleGuide = document.getElementById("btnLoadSampleGuide");
-const btnEmptySampleGuide = document.getElementById("btnEmptySampleGuide");
-const btnTriggerLibraryUpload = document.getElementById("btnTriggerLibraryUpload");
-const btnTriggerDirectUpload = document.getElementById("btnTriggerDirectUpload");
-
-// Inputs
 const fileUploadInput = document.getElementById("fileUploadInput");
-const directUploadInput = document.getElementById("directUploadInput");
-const dropZone = document.getElementById("dropZone");
+
+// Settings Controls
 const fontSizeSlider = document.getElementById("fontSizeSlider");
 const fontSizeVal = document.getElementById("fontSizeVal");
 const btnFontDec = document.getElementById("btnFontDec");
@@ -200,7 +222,7 @@ const btnTtsStop = document.getElementById("btnTtsStop");
 const ttsRateSelect = document.getElementById("ttsRateSelect");
 
 // ==========================================
-// 4. Initialization
+// 4. Initialization (Always Opens to Bookshelf)
 // ==========================================
 
 window.addEventListener("DOMContentLoaded", async () => {
@@ -211,50 +233,46 @@ window.addEventListener("DOMContentLoaded", async () => {
     setupEventListeners();
 
     const books = await dbGetAllBooks();
-    if (books.length > 0) {
-      books.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
-      await openBookFromRecord(books[0]);
-    } else {
-      await autoLoadInitialBook();
+    if (books.length === 0) {
+      await seedInitialBooks();
     }
+
+    // Open directly to the Bookshelf Home screen
+    await showBookshelfView();
   } catch (err) {
     console.error("Initialization error:", err);
   }
 });
 
-async function autoLoadInitialBook() {
-  try {
-    let res = await fetch("omniscient-reader.epub");
-    let title = "Omniscient Reader's Viewpoint";
-    let author = "Sing-shong";
+async function seedInitialBooks() {
+  const candidates = [
+    { url: "omniscient-reader.epub", id: "book_primary", title: "Omniscient Reader's Viewpoint", author: "Sing-shong" },
+    { url: "sample-book.epub", id: "book_sample_guide", title: "The Joy of Convenient Reading", author: "Lumina Open Reader" }
+  ];
 
-    if (!res.ok) {
-      res = await fetch("sample-book.epub");
-      title = "The Joy of Convenient Reading";
-      author = "Lumina Open Reader";
-    }
-
-    if (res.ok) {
+  let orderOffset = 100;
+  for (const item of candidates) {
+    try {
+      const res = await fetch(item.url);
+      if (!res.ok) continue;
       const buffer = await res.arrayBuffer();
+      const meta = await extractEpubMetadata(buffer, item.title, item.author);
       const bookRecord = {
-        id: "book_primary",
-        title,
-        author,
-        cover: null,
+        id: item.id,
+        title: meta.title,
+        author: meta.author,
+        cover: meta.cover,
         fileData: buffer,
         lastCfi: null,
         chapterIndex: 0,
+        lastChapterTitle: "",
         percentage: 0,
         addedAt: Date.now(),
-        lastReadAt: Date.now()
+        lastReadAt: Date.now() + orderOffset
       };
+      orderOffset -= 50;
       await dbSaveBook(bookRecord);
-      await openBookFromRecord(bookRecord);
-    } else {
-      showEmptyState();
-    }
-  } catch (_) {
-    showEmptyState();
+    } catch (_) {}
   }
 }
 
@@ -270,12 +288,174 @@ function saveUserSettings() {
 }
 
 // ==========================================
-// 5. Themes & Visual Accessibility
+// 5. View Switching & Stunning Bookshelf UI
+// ==========================================
+
+async function showBookshelfView() {
+  activeView = "bookshelf";
+  stopTts();
+  closeAllDrawers();
+  closeAllModals();
+  if (document.body.classList.contains("fullscreen-mode")) {
+    toggleFullscreen();
+  }
+
+  readerView.style.display = "none";
+  bookshelfView.style.display = "flex";
+  document.title = "Lumina - Personal Library";
+
+  await renderBookshelf(shelfSearchInput.value);
+}
+
+function showReaderView() {
+  activeView = "reader";
+  bookshelfView.style.display = "none";
+  readerView.style.display = "block";
+}
+
+function getCoverGradient(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash) + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return COVER_GRADIENTS[Math.abs(hash) % COVER_GRADIENTS.length];
+}
+
+function createCoverInnerHtml(book) {
+  if (book.cover) {
+    return `<img src="${book.cover}" alt="Cover of ${escapeHtml(book.title || "Book")}">`;
+  }
+  const grad = getCoverGradient(book.title || "Lumina");
+  return `
+    <div class="procedural-cover" style="background: ${grad};">
+      <div class="procedural-cover-title">${escapeHtml(book.title || "Untitled Book")}</div>
+      <div class="procedural-cover-author">${escapeHtml(book.author || "Unknown Author")}</div>
+    </div>
+  `;
+}
+
+async function renderBookshelf(filterText = "") {
+  const allBooks = await dbGetAllBooks();
+  allBooks.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
+
+  const query = filterText.trim().toLowerCase();
+  const books = query
+    ? allBooks.filter((b) =>
+        (b.title || "").toLowerCase().includes(query) ||
+        (b.author || "").toLowerCase().includes(query)
+      )
+    : allBooks;
+
+  // Render Hero Spotlight Card (hide while filtering if no matches, or show top recent book)
+  if (!query && allBooks.length > 0) {
+    const heroBook = allBooks[0];
+    heroBookSection.style.display = "block";
+    heroCoverWrap.innerHTML = createCoverInnerHtml(heroBook);
+
+    if (heroBook.cover) {
+      heroAmbientBg.style.backgroundImage = `url("${heroBook.cover}")`;
+    } else {
+      heroAmbientBg.style.backgroundImage = getCoverGradient(heroBook.title || "Lumina");
+    }
+
+    const started = (heroBook.percentage || 0) > 0 || (heroBook.chapterIndex || 0) > 0;
+    heroEyebrow.textContent = started ? "CONTINUE READING" : "READY TO READ";
+    heroBookTitle.textContent = heroBook.title || "Untitled Book";
+    heroBookAuthor.textContent = heroBook.author || "Unknown Author";
+    heroChapterLabel.textContent = heroBook.lastChapterTitle
+      ? `Current: ${heroBook.lastChapterTitle}`
+      : "Start from the beginning";
+    heroProgressFill.style.width = `${heroBook.percentage || 0}%`;
+    heroProgressText.textContent = started ? `${heroBook.percentage || 0}% complete` : "Not started yet";
+
+    const btnTextSpan = btnHeroResume.querySelector("span");
+    btnTextSpan.textContent = started ? "Resume Reading" : "Start Reading";
+
+    const openHero = () => openBookFromRecord(heroBook);
+    btnHeroResume.onclick = openHero;
+    heroCoverWrap.onclick = openHero;
+  } else {
+    heroBookSection.style.display = "none";
+  }
+
+  shelfCountBadge.textContent = `${books.length} ${books.length === 1 ? "book" : "books"}`;
+  shelfGrid.innerHTML = "";
+
+  books.forEach((book) => {
+    const card = document.createElement("div");
+    card.className = "book-card";
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `Open ${book.title || "Untitled"}, ${book.percentage || 0}% read`);
+
+    card.innerHTML = `
+      <button type="button" class="book-delete-btn" title="Remove Book" aria-label="Remove ${escapeHtml(book.title || "Book")}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <div class="book-cover-3d">
+        ${createCoverInnerHtml(book)}
+        ${(book.percentage || 0) > 0 ? `<div class="cover-progress-strip"><div class="cover-progress-fill" style="width:${book.percentage}%"></div></div>` : ""}
+      </div>
+      <div class="book-card-meta">
+        <div class="book-card-title">${escapeHtml(book.title || "Untitled")}</div>
+        <div class="book-card-sub">
+          <span class="book-card-author">${escapeHtml(book.author || "Unknown")}</span>
+          <span class="book-card-pct">${book.percentage || 0}%</span>
+        </div>
+      </div>
+    `;
+
+    const openThisBook = () => openBookFromRecord(book);
+    card.onclick = (e) => {
+      if (e.target.closest(".book-delete-btn")) return;
+      openThisBook();
+    };
+    card.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.target.closest(".book-delete-btn")) return;
+        e.preventDefault();
+        openThisBook();
+      }
+    };
+
+    const delBtn = card.querySelector(".book-delete-btn");
+    delBtn.onclick = async (e) => {
+      e.stopPropagation();
+      await dbDeleteBook(book.id);
+      if (currentBookId === book.id) {
+        currentBookId = null;
+        currentBookMeta = null;
+      }
+      await renderBookshelf(shelfSearchInput.value);
+      showToast(`Removed "${book.title}"`);
+    };
+
+    shelfGrid.appendChild(card);
+  });
+
+  // Always show inviting "+ Add EPUB" card at the end of shelf
+  const addCard = document.createElement("button");
+  addCard.type = "button";
+  addCard.className = "add-book-card";
+  addCard.setAttribute("aria-label", "Import EPUB file");
+  addCard.innerHTML = `
+    <div class="add-book-plus">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </div>
+    <span>Import .EPUB</span>
+  `;
+  addCard.onclick = () => fileUploadInput.click();
+  shelfGrid.appendChild(addCard);
+}
+
+// ==========================================
+// 6. Themes & Visual Accessibility
 // ==========================================
 
 function applyVisualSettings() {
   if (!THEMES[currentSettings.theme]) {
-    currentSettings.theme = "theme-light";
+    currentSettings.theme = "theme-slate";
   }
   document.body.className = currentSettings.theme + (document.body.classList.contains("fullscreen-mode") ? " fullscreen-mode" : "");
 
@@ -283,6 +463,10 @@ function applyVisualSettings() {
     const active = btn.dataset.theme === currentSettings.theme;
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-checked", active ? "true" : "false");
+  });
+
+  document.querySelectorAll(".theme-dot").forEach((dot) => {
+    dot.classList.toggle("active", dot.dataset.theme === currentSettings.theme);
   });
 
   document.querySelectorAll("#fontPills .pill").forEach((btn) => {
@@ -313,10 +497,12 @@ function applyVisualSettings() {
     btn.setAttribute("aria-checked", active ? "true" : "false");
   });
 
-  if (isFallbackMode) {
-    renderFallbackCurrentChapter();
-  } else if (currentRendition) {
-    applyRenditionThemes();
+  if (activeView === "reader") {
+    if (isFallbackMode) {
+      renderFallbackCurrentChapter();
+    } else if (currentRendition) {
+      applyRenditionThemes();
+    }
   }
 }
 
@@ -345,98 +531,8 @@ function applyRenditionThemes() {
 }
 
 // ==========================================
-// 6. Resilient Dual-Engine EPUB Reader
+// 7. Fast EPUB Metadata Extractor & Reader Engine
 // ==========================================
-
-async function openBookFromRecord(record) {
-  if (!record || !record.fileData) return;
-  stopTts();
-  showLoadingBookState(record.title || "Loading Book...");
-
-  currentBookId = record.id;
-  currentBookMeta = record;
-  isFallbackMode = false;
-
-  if (currentBook) {
-    try { currentBook.destroy(); } catch (_) {}
-    currentBook = null;
-    currentRendition = null;
-  }
-
-  viewerEl.innerHTML = "";
-
-  let success = false;
-
-  // Try Engine 1: Standard ePub.js
-  try {
-    const bufferClone = record.fileData.slice(0);
-    currentBook = ePub(bufferClone);
-
-    await Promise.race([
-      currentBook.ready,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 2500))
-    ]);
-
-    try {
-      const navigation = await Promise.race([
-        currentBook.loaded.navigation,
-        new Promise((resolve) => setTimeout(() => resolve({ toc: [] }), 1200))
-      ]);
-      if (navigation && navigation.toc && navigation.toc.length > 0) {
-        renderTableOfContents(navigation.toc);
-      }
-    } catch (_) {}
-
-    try {
-      const meta = await currentBook.loaded.metadata;
-      if (meta && meta.title) {
-        currentBookTitle.textContent = meta.title;
-        document.title = `${meta.title} - Lumina Reader`;
-      }
-    } catch (_) {}
-
-    currentRendition = currentBook.renderTo("viewer", {
-      width: "100%",
-      height: "100%",
-      flow: "paginated",
-      spread: "auto"
-    });
-
-    applyRenditionThemes();
-
-    try {
-      await currentRendition.display(record.lastCfi || undefined);
-    } catch (_) {
-      await currentRendition.display();
-    }
-
-    currentRendition.on("relocated", (location) => {
-      currentCfi = location.start.cfi;
-      updateReadingPosition(location);
-    });
-
-    currentRendition.on("keyup", handleKeyboardNav);
-
-    emptyStateEl.style.display = "none";
-    readerContainerEl.style.display = "flex";
-    btnPrevPage.disabled = false;
-    btnNextPage.disabled = false;
-    renderBookmarksList();
-    updateBookmarkButtonState();
-
-    record.lastReadAt = Date.now();
-    dbSaveBook(record);
-    success = true;
-
-  } catch (err) {
-    console.warn("Switching to Direct Chapter Extractor:", err);
-  }
-
-  // Engine 2: Direct Zip Chapter Extractor
-  if (!success) {
-    await openBookWithDirectZipExtractor(record);
-  }
-}
 
 function resolveZipPath(baseFilePath, relativeRef) {
   let cleanRef = relativeRef.split("#")[0].split("?")[0].trim();
@@ -490,6 +586,152 @@ function getMimeType(filePath) {
   return map[ext] || "image/jpeg";
 }
 
+async function extractEpubMetadata(arrayBuffer, fallbackTitle, fallbackAuthor) {
+  const result = { title: fallbackTitle, author: fallbackAuthor, cover: null };
+  try {
+    const zip = await JSZip.loadAsync(arrayBuffer.slice(0));
+    let opfPath = null;
+    const containerFile = zip.file("META-INF/container.xml");
+    if (containerFile) {
+      const containerXml = await containerFile.async("string");
+      const m = containerXml.match(/full-path=["']([^"']+)["']/i);
+      if (m) opfPath = m[1];
+    }
+    if (!opfPath) {
+      opfPath = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".opf"));
+    }
+    if (opfPath && zip.file(opfPath)) {
+      const opfText = await zip.file(opfPath).async("string");
+      const doc = new DOMParser().parseFromString(opfText, "application/xml");
+
+      const titleEl = doc.querySelector("title");
+      const creatorEl = doc.querySelector("creator");
+      if (titleEl && titleEl.textContent.trim()) result.title = titleEl.textContent.trim();
+      if (creatorEl && creatorEl.textContent.trim()) result.author = creatorEl.textContent.trim();
+
+      const manifest = {};
+      doc.querySelectorAll("manifest > item, item").forEach((it) => {
+        const id = it.getAttribute("id");
+        const href = it.getAttribute("href");
+        const mt = it.getAttribute("media-type") || "";
+        if (id && href) manifest[id] = { href, mediaType: mt };
+      });
+
+      let coverHref = null;
+      const coverMeta = doc.querySelector('meta[name="cover"]');
+      if (coverMeta) {
+        const coverId = coverMeta.getAttribute("content");
+        if (coverId && manifest[coverId] && manifest[coverId].mediaType.startsWith("image/")) {
+          coverHref = manifest[coverId].href;
+        }
+      }
+      if (!coverHref) {
+        const covItem = doc.querySelector('item[properties*="cover-image"]');
+        if (covItem) coverHref = covItem.getAttribute("href");
+      }
+      if (!coverHref) {
+        const imgEntry = Object.values(manifest).find((m) => m.mediaType.startsWith("image/") && /cover/i.test(m.href));
+        if (imgEntry) coverHref = imgEntry.href;
+      }
+      if (coverHref) {
+        const covFile = findZipFile(zip, opfPath, coverHref);
+        if (covFile) {
+          const b64 = await covFile.async("base64");
+          result.cover = `data:${getMimeType(coverHref)};base64,${b64}`;
+        }
+      }
+    }
+  } catch (_) {}
+  return result;
+}
+
+async function openBookFromRecord(record) {
+  if (!record || !record.fileData) return;
+  showReaderView();
+  stopTts();
+  showLoadingBookState(record.title || "Loading Book...");
+
+  currentBookId = record.id;
+  currentBookMeta = record;
+  isFallbackMode = false;
+
+  if (currentBook) {
+    try { currentBook.destroy(); } catch (_) {}
+    currentBook = null;
+    currentRendition = null;
+  }
+
+  viewerEl.innerHTML = "";
+
+  let success = false;
+
+  try {
+    const bufferClone = record.fileData.slice(0);
+    currentBook = ePub(bufferClone);
+
+    await Promise.race([
+      currentBook.ready,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 2500))
+    ]);
+
+    try {
+      const navigation = await Promise.race([
+        currentBook.loaded.navigation,
+        new Promise((resolve) => setTimeout(() => resolve({ toc: [] }), 1200))
+      ]);
+      if (navigation && navigation.toc && navigation.toc.length > 0) {
+        renderTableOfContents(navigation.toc);
+      }
+    } catch (_) {}
+
+    try {
+      const meta = await currentBook.loaded.metadata;
+      if (meta && meta.title) {
+        currentBookTitle.textContent = meta.title;
+        document.title = `${meta.title} - Lumina Reader`;
+      }
+    } catch (_) {}
+
+    currentRendition = currentBook.renderTo("viewer", {
+      width: "100%",
+      height: "100%",
+      flow: "paginated",
+      spread: "auto"
+    });
+
+    applyRenditionThemes();
+
+    try {
+      await currentRendition.display(record.lastCfi || undefined);
+    } catch (_) {
+      await currentRendition.display();
+    }
+
+    currentRendition.on("relocated", (location) => {
+      currentCfi = location.start.cfi;
+      updateReadingPosition(location);
+    });
+
+    currentRendition.on("keyup", handleKeyboardNav);
+
+    btnPrevPage.disabled = false;
+    btnNextPage.disabled = false;
+    renderBookmarksList();
+    updateBookmarkButtonState();
+
+    record.lastReadAt = Date.now();
+    dbSaveBook(record);
+    success = true;
+
+  } catch (err) {
+    console.warn("Switching to Direct Chapter Extractor:", err);
+  }
+
+  if (!success) {
+    await openBookWithDirectZipExtractor(record);
+  }
+}
+
 async function openBookWithDirectZipExtractor(record) {
   try {
     showLoadingBookState(record.title || "Opening Book...");
@@ -515,16 +757,6 @@ async function openBookWithDirectZipExtractor(record) {
         const opfText = await zip.file(opfPath).async("string");
         const doc = new DOMParser().parseFromString(opfText, "application/xml");
 
-        // Extract title/author from OPF if generic
-        const titleEl = doc.querySelector("title");
-        const creatorEl = doc.querySelector("creator");
-        if (titleEl && titleEl.textContent.trim() && (!record.title || record.author === "EPUB Book")) {
-          record.title = titleEl.textContent.trim();
-        }
-        if (creatorEl && creatorEl.textContent.trim() && (!record.author || record.author === "EPUB Book")) {
-          record.author = creatorEl.textContent.trim();
-        }
-
         const manifest = {};
         doc.querySelectorAll("manifest > item, item").forEach((it) => {
           const id = it.getAttribute("id");
@@ -542,28 +774,6 @@ async function openBookWithDirectZipExtractor(record) {
             }
           }
         });
-
-        if (!record.cover) {
-          let coverHref = null;
-          const coverMeta = doc.querySelector('meta[name="cover"]');
-          if (coverMeta) {
-            const coverId = coverMeta.getAttribute("content");
-            if (coverId && manifest[coverId] && manifest[coverId].mediaType.startsWith("image/")) {
-              coverHref = manifest[coverId].href;
-            }
-          }
-          if (!coverHref) {
-            const covItem = doc.querySelector('item[properties*="cover-image"]');
-            if (covItem) coverHref = covItem.getAttribute("href");
-          }
-          if (coverHref) {
-            const covFile = findZipFile(zip, opfPath, coverHref);
-            if (covFile) {
-              const b64 = await covFile.async("base64");
-              record.cover = `data:${getMimeType(coverHref)};base64,${b64}`;
-            }
-          }
-        }
       }
     } catch (_) {}
 
@@ -615,9 +825,6 @@ async function openBookWithDirectZipExtractor(record) {
     }
 
     await loadFallbackChapter(fallbackCurrentChapterIndex);
-
-    emptyStateEl.style.display = "none";
-    readerContainerEl.style.display = "flex";
     renderBookmarksList();
 
     currentBookTitle.textContent = record.title || "Untitled Book";
@@ -628,8 +835,8 @@ async function openBookWithDirectZipExtractor(record) {
 
   } catch (err) {
     console.error("Direct extractor failed:", err);
-    showToast("Could not open this file. Please ensure it is a valid, unencrypted .epub.", 4000);
-    showEmptyState();
+    showToast("Could not open this file. Please ensure it is a valid, unencrypted .epub.", 3500);
+    await showBookshelfView();
   }
 }
 
@@ -694,7 +901,6 @@ async function loadFallbackChapter(index) {
 
   let content = await file.async("string");
 
-  // Resolve and inline local images
   const attrRegex = /(src|xlink:href|href)=["']([^"']+\.(?:png|jpe?g|gif|webp|svg|bmp)(?:\?[^"']*)?)["']/gi;
   const matches = [...content.matchAll(attrRegex)];
   for (const m of matches) {
@@ -720,7 +926,7 @@ async function loadFallbackChapter(index) {
     }
   }
 
-  const palette = THEMES[currentSettings.theme] || THEMES["theme-light"];
+  const palette = THEMES[currentSettings.theme] || THEMES["theme-slate"];
   const hasPrev = index > 0;
   const hasNext = index < fallbackChapters.length - 1;
   const prevTitle = hasPrev ? escapeHtml(getFallbackChapterLabel(fallbackChapters[index - 1])) : "";
@@ -761,7 +967,7 @@ async function loadFallbackChapter(index) {
         border-radius: 10px;
         display: block;
         margin: 16px auto;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+        box-shadow: 0 6px 20px rgba(0,0,0,0.16);
       }
       ::-webkit-scrollbar { width: 8px; }
       ::-webkit-scrollbar-track { background: transparent; }
@@ -846,13 +1052,11 @@ async function loadFallbackChapter(index) {
         frame.contentWindow.scrollTo(0, 0);
         frame.contentWindow.addEventListener("keyup", handleKeyboardNav);
 
-        // Estimate reading time from plain text
         const text = (doc.body && doc.body.innerText) ? doc.body.innerText.trim() : "";
         const wordCount = text ? text.split(/\s+/).length : 0;
         const mins = Math.max(1, Math.round(wordCount / 220));
         readingTimeEstimate.textContent = wordCount > 30 ? `~${mins} min read` : "";
 
-        // Intercept internal chapter & anchor links inside iframe
         doc.addEventListener("click", (e) => {
           const anchor = e.target.closest("a");
           if (!anchor) return;
@@ -901,6 +1105,7 @@ async function loadFallbackChapter(index) {
 
   if (currentBookMeta) {
     currentBookMeta.chapterIndex = index;
+    currentBookMeta.lastChapterTitle = cleanTitle;
     currentBookMeta.percentage = currentPercentage;
     currentBookMeta.lastReadAt = Date.now();
     dbSaveBook(currentBookMeta);
@@ -935,6 +1140,7 @@ function updateReadingPosition(location) {
 
   if (currentBookId && currentBookMeta) {
     currentBookMeta.lastCfi = location.start.cfi;
+    currentBookMeta.lastChapterTitle = currentChapterLabel;
     currentBookMeta.percentage = currentPercentage;
     currentBookMeta.lastReadAt = Date.now();
     dbSaveBook(currentBookMeta);
@@ -1004,28 +1210,17 @@ function highlightActiveTocItem(href) {
   });
 }
 
-function showEmptyState() {
-  emptyStateEl.style.display = "flex";
-  readerContainerEl.style.display = "none";
-  currentBookTitle.textContent = "No book loaded";
-  currentChapterTitle.textContent = "";
-  footerChapterName.textContent = "Empty Library";
-  readingTimeEstimate.textContent = "";
-  progressPercentage.textContent = "0%";
-  progressFill.style.width = "0%";
-  document.title = "Lumina - Personal Open-Source EPUB Reader";
-}
-
 function showLoadingBookState(title) {
   currentBookTitle.textContent = title;
   currentChapterTitle.textContent = "Opening...";
 }
 
 // ==========================================
-// 7. Navigation & Keyboard Controls
+// 8. Navigation & Keyboard Controls
 // ==========================================
 
 function nextPage() {
+  if (activeView !== "reader") return;
   if (isFallbackMode) {
     if (fallbackCurrentChapterIndex < fallbackChapters.length - 1) {
       loadFallbackChapter(fallbackCurrentChapterIndex + 1);
@@ -1038,6 +1233,7 @@ function nextPage() {
 }
 
 function prevPage() {
+  if (activeView !== "reader") return;
   if (isFallbackMode) {
     if (fallbackCurrentChapterIndex > 0) {
       loadFallbackChapter(fallbackCurrentChapterIndex - 1);
@@ -1049,7 +1245,6 @@ function prevPage() {
   }
 }
 
-// Expose for inline chapter footer buttons inside srcdoc iframe
 window.nextPage = nextPage;
 window.prevPage = prevPage;
 
@@ -1075,11 +1270,11 @@ function handleKeyboardNav(e) {
       break;
     case "t":
     case "T":
-      toggleDrawer(tocDrawer);
+      if (activeView === "reader") toggleDrawer(tocDrawer);
       break;
     case "b":
     case "B":
-      openLibraryModal();
+      if (activeView === "reader") showBookshelfView();
       break;
     case "s":
     case "S":
@@ -1087,15 +1282,15 @@ function handleKeyboardNav(e) {
       break;
     case "f":
     case "F":
-      toggleFullscreen();
+      if (activeView === "reader") toggleFullscreen();
       break;
     case "r":
     case "R":
-      toggleTtsNarration();
+      if (activeView === "reader") toggleTtsNarration();
       break;
     case "d":
     case "D":
-      addCurrentBookmark();
+      if (activeView === "reader") addCurrentBookmark();
       break;
     case "?":
       closeAllDrawers();
@@ -1120,7 +1315,7 @@ function handleKeyboardNav(e) {
     case "Escape":
       if (tocDrawer.classList.contains("open") || settingsDrawer.classList.contains("open")) {
         closeAllDrawers();
-      } else if (libraryModal.classList.contains("open") || shortcutsModal.classList.contains("open")) {
+      } else if (shortcutsModal.classList.contains("open")) {
         closeAllModals();
       } else if (document.body.classList.contains("fullscreen-mode")) {
         toggleFullscreen();
@@ -1132,7 +1327,7 @@ function handleKeyboardNav(e) {
 window.addEventListener("keyup", handleKeyboardNav);
 
 // ==========================================
-// 8. Text-to-Speech (Read Aloud)
+// 9. Text-to-Speech (Read Aloud)
 // ==========================================
 
 function toggleTtsNarration() {
@@ -1245,7 +1440,7 @@ function stopTts() {
 }
 
 // ==========================================
-// 9. Bookmarks System
+// 10. Bookmarks System
 // ==========================================
 
 function getBookmarks() {
@@ -1336,92 +1531,31 @@ function renderBookmarksList() {
 }
 
 // ==========================================
-// 10. Resilient File Import & Bookshelf
+// 11. Multi-File Importer
 // ==========================================
 
-async function openLibraryModal() {
-  closeAllDrawers();
-  openModal(libraryModal);
-  await renderLibraryGrid();
-}
-
-async function renderLibraryGrid() {
-  libraryGrid.innerHTML = "";
-  const books = await dbGetAllBooks();
-
-  if (books.length === 0) {
-    libraryGrid.innerHTML = '<p class="empty-hint" style="grid-column: 1/-1; text-align: center;">No books in library yet. Import an EPUB above!</p>';
+async function handleEpubFilesUpload(fileList) {
+  const files = [...fileList].filter((f) => f.name.toLowerCase().endsWith(".epub"));
+  if (files.length === 0) {
+    showToast("Please choose a valid .epub file.");
     return;
   }
 
-  books.sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
-
-  books.forEach((book) => {
-    const card = document.createElement("div");
-    card.className = "book-card";
-    card.setAttribute("tabindex", "0");
-    card.setAttribute("role", "button");
-    card.setAttribute("aria-label", `Open ${book.title || "Untitled"}, ${book.percentage || 0}% read`);
-    card.innerHTML = `
-      <div class="book-cover-placeholder">
-        ${book.cover ? `<img src="${book.cover}" alt="Cover of ${escapeHtml(book.title || "Book")}">` : `<img src="icons/icon-192.png" style="width: 64px; height: 64px; border-radius: 14px;" alt="">`}
-      </div>
-      <div class="book-card-title">${escapeHtml(book.title || "Untitled")}</div>
-      <div class="book-card-author">${escapeHtml(book.author || "Unknown Author")}</div>
-      <div class="book-card-footer">
-        <span class="book-card-progress">${book.percentage || 0}%</span>
-        <button type="button" class="book-delete-btn" title="Remove Book" aria-label="Remove ${escapeHtml(book.title || "Book")}" data-id="${book.id}">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        </button>
-      </div>
-    `;
-
-    const openThisBook = () => {
-      closeAllModals();
-      openBookFromRecord(book);
-    };
-
-    card.onclick = (e) => {
-      if (e.target.closest(".book-delete-btn")) return;
-      openThisBook();
-    };
-    card.onkeydown = (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        if (e.target.closest(".book-delete-btn")) return;
-        e.preventDefault();
-        openThisBook();
-      }
-    };
-
-    const deleteBtn = card.querySelector(".book-delete-btn");
-    deleteBtn.onclick = async (e) => {
-      e.stopPropagation();
-      await dbDeleteBook(book.id);
-      if (currentBookId === book.id) showEmptyState();
-      await renderLibraryGrid();
-      showToast(`Removed "${book.title}"`);
-    };
-
-    libraryGrid.appendChild(card);
-  });
-}
-
-function handleEpubFileUpload(file) {
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const arrayBuffer = e.target.result;
-    const cleanTitle = file.name.replace(/\.epub$/i, "").replace(/[-_]/g, " ");
+  let lastRecord = null;
+  for (const file of files) {
+    const arrayBuffer = await file.arrayBuffer();
+    const fallbackTitle = file.name.replace(/\.epub$/i, "").replace(/[-_]/g, " ");
+    const meta = await extractEpubMetadata(arrayBuffer, fallbackTitle, "Unknown Author");
 
     const bookRecord = {
-      id: "book_" + Date.now(),
-      title: cleanTitle,
-      author: "EPUB Book",
-      cover: null,
+      id: "book_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      title: meta.title,
+      author: meta.author,
+      cover: meta.cover,
       fileData: arrayBuffer,
       lastCfi: null,
       chapterIndex: 0,
+      lastChapterTitle: "",
       percentage: 0,
       addedAt: Date.now(),
       lastReadAt: Date.now()
@@ -1430,30 +1564,30 @@ function handleEpubFileUpload(file) {
     try {
       await dbSaveBook(bookRecord);
     } catch (_) {}
+    lastRecord = bookRecord;
+  }
 
-    closeAllModals();
-    await openBookFromRecord(bookRecord);
-    showToast(`Opened "${cleanTitle}"`);
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-async function loadSampleBook() {
-  await autoLoadInitialBook();
-  closeAllModals();
+  if (activeView === "bookshelf") {
+    await renderBookshelf(shelfSearchInput.value);
+    showToast(files.length === 1 ? `Added "${lastRecord.title}" to your bookshelf` : `Added ${files.length} books to your bookshelf`);
+  } else if (lastRecord) {
+    await openBookFromRecord(lastRecord);
+    showToast(`Opened "${lastRecord.title}"`);
+  }
 }
 
 // ==========================================
-// 11. Event Listeners Setup
+// 12. Event Listeners Setup
 // ==========================================
 
 function setupEventListeners() {
+  btnBackToShelf.onclick = showBookshelfView;
   btnPrevPage.onclick = prevPage;
   btnNextPage.onclick = nextPage;
 
-  btnLibrary.onclick = openLibraryModal;
   btnToc.onclick = () => toggleDrawer(tocDrawer);
   btnAppearance.onclick = () => toggleDrawer(settingsDrawer);
+  btnShelfSettings.onclick = () => toggleDrawer(settingsDrawer);
   btnBookmark.onclick = addCurrentBookmark;
   btnFullscreen.onclick = toggleFullscreen;
   btnExitFullscreen.onclick = toggleFullscreen;
@@ -1461,7 +1595,6 @@ function setupEventListeners() {
 
   btnCloseToc.onclick = closeAllDrawers;
   btnCloseSettings.onclick = closeAllDrawers;
-  btnCloseLibrary.onclick = closeAllModals;
   btnCloseShortcuts.onclick = closeAllModals;
   btnShowShortcuts.onclick = () => {
     closeAllDrawers();
@@ -1473,9 +1606,13 @@ function setupEventListeners() {
     closeAllModals();
   };
 
-  // Accessible upload buttons
-  btnTriggerLibraryUpload.onclick = () => fileUploadInput.click();
-  btnTriggerDirectUpload.onclick = () => directUploadInput.click();
+  btnShelfImport.onclick = () => fileUploadInput.click();
+  fileUploadInput.onchange = (e) => {
+    if (e.target.files.length > 0) {
+      handleEpubFilesUpload(e.target.files);
+      fileUploadInput.value = "";
+    }
+  };
 
   btnTtsTogglePlay.onclick = pauseOrResumeTts;
   btnTtsStop.onclick = stopTts;
@@ -1483,16 +1620,9 @@ function setupEventListeners() {
     if (isTtsPlaying) startTts();
   };
 
-  fileUploadInput.onchange = (e) => {
-    if (e.target.files.length > 0) handleEpubFileUpload(e.target.files[0]);
-  };
-  directUploadInput.onchange = (e) => {
-    if (e.target.files.length > 0) handleEpubFileUpload(e.target.files[0]);
-  };
-  btnLoadSampleGuide.onclick = loadSampleBook;
-  btnEmptySampleGuide.onclick = loadSampleBook;
+  // Search inputs
+  shelfSearchInput.oninput = (e) => renderBookshelf(e.target.value);
 
-  // TOC Live Search
   tocSearchInput.oninput = (e) => {
     if (isFallbackMode) {
       renderFallbackTocList(e.target.value);
@@ -1504,37 +1634,29 @@ function setupEventListeners() {
     }
   };
 
-  // Drag & Drop anywhere on window
+  // Global Drag & Drop with clean overlay
+  window.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    dragDepth++;
+    dragOverlay.classList.add("active");
+  });
   window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("dragleave", (e) => {
+    e.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dragOverlay.classList.remove("active");
+  });
   window.addEventListener("drop", (e) => {
     e.preventDefault();
+    dragDepth = 0;
+    dragOverlay.classList.remove("active");
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const f = e.dataTransfer.files[0];
-      if (f.name.toLowerCase().endsWith(".epub")) {
-        handleEpubFileUpload(f);
-      } else {
-        showToast("Please drop a valid .epub file.");
-      }
+      handleEpubFilesUpload(e.dataTransfer.files);
     }
   });
 
-  dropZone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropZone.classList.add("dragover");
-  });
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.classList.remove("dragover");
-  });
-  dropZone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropZone.classList.remove("dragover");
-    if (e.dataTransfer.files.length > 0) {
-      handleEpubFileUpload(e.dataTransfer.files[0]);
-    }
-  });
-
-  document.querySelectorAll(".theme-option").forEach((btn) => {
+  // Quick theme dots + drawer theme buttons
+  document.querySelectorAll(".theme-option, .theme-dot").forEach((btn) => {
     btn.onclick = () => {
       currentSettings.theme = btn.dataset.theme;
       applyVisualSettings();
@@ -1553,8 +1675,10 @@ function setupEventListeners() {
   fontSizeSlider.oninput = (e) => {
     currentSettings.fontSize = parseInt(e.target.value, 10);
     fontSizeVal.textContent = currentSettings.fontSize + "px";
-    if (isFallbackMode) renderFallbackCurrentChapter();
-    else if (currentRendition) currentRendition.themes.fontSize(`${currentSettings.fontSize}px`);
+    if (activeView === "reader") {
+      if (isFallbackMode) renderFallbackCurrentChapter();
+      else if (currentRendition) currentRendition.themes.fontSize(`${currentSettings.fontSize}px`);
+    }
     saveUserSettings();
   };
   btnFontDec.onclick = () => {
@@ -1612,7 +1736,7 @@ function setupEventListeners() {
 }
 
 // ==========================================
-// 12. UI & Accessibility Utility Helpers
+// 13. UI & Accessibility Utility Helpers
 // ==========================================
 
 function toggleDrawer(drawer) {
@@ -1657,8 +1781,6 @@ function openModal(modal) {
 }
 
 function closeAllModals() {
-  libraryModal.classList.remove("open");
-  libraryModal.setAttribute("aria-hidden", "true");
   shortcutsModal.classList.remove("open");
   shortcutsModal.setAttribute("aria-hidden", "true");
   backdrop.classList.remove("active");
