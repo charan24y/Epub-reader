@@ -1,0 +1,11 @@
+.git
+.github
+.lumina_data
+omniscient-reader.epub
+app.py
+Lumina.pyw
+requirements.txt
+README.md
+*.py
+*.pyw
+*.lnk
