@@ -520,7 +520,7 @@ async function openBookWithDirectZipExtractor(record) {
       a.className = "toc-item" + (idx === fallbackCurrentChapterIndex ? " active" : "");
       
       const fileName = chPath.split("/").pop();
-      const cleanTitle = titlesMap[fileName] || fileName.replace(/\.[^/.]+$/, "").replace(/^chap_0*/i, "Chapter ").replace(/[-_]/g, " ");
+      const cleanTitle = fallbackTitlesMap[fileName] || fileName.replace(/\.[^/.]+$/, "").replace(/^chap_0*/i, "Chapter ").replace(/[-_]/g, " ");
       a.textContent = cleanTitle;
       
       a.onclick = (e) => {
@@ -547,6 +547,7 @@ async function openBookWithDirectZipExtractor(record) {
 
     emptyStateEl.style.display = "none";
     readerContainerEl.style.display = "flex";
+    renderBookmarksList();
 
     currentBookTitle.textContent = record.title || "Omniscient Reader's Viewpoint";
     document.title = `${record.title || "Reading"} - Lumina Reader`;
@@ -601,7 +602,7 @@ async function loadFallbackChapter(index) {
         font-family: ${currentSettings.font} !important;
         font-size: ${currentSettings.fontSize}px !important;
         line-height: ${currentSettings.lineSpacing} !important;
-        padding: 40px 24px !important;
+        padding: 40px 56px !important;
         margin: 0 auto !important;
         max-width: ${currentSettings.contentWidth} !important;
         box-sizing: border-box !important;
@@ -1163,7 +1164,15 @@ function setupEventListeners() {
   btnEmptySampleGuide.onclick = loadSampleBook;
 
   window.addEventListener("dragover", (e) => e.preventDefault());
-  window.addEventListener("drop", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const f = e.dataTransfer.files[0];
+      if (f.name.toLowerCase().endsWith(".epub")) {
+        handleEpubFileUpload(f);
+      }
+    }
+  });
 
   dropZone.addEventListener("dragover", (e) => {
     e.preventDefault();
@@ -1174,6 +1183,7 @@ function setupEventListeners() {
   });
   dropZone.addEventListener("drop", (e) => {
     e.preventDefault();
+    e.stopPropagation();
     dropZone.classList.remove("dragover");
     if (e.dataTransfer.files.length > 0) {
       handleEpubFileUpload(e.dataTransfer.files[0]);
@@ -1249,7 +1259,7 @@ function setupEventListeners() {
     const targetPercent = Math.max(0, Math.min(1, clickX / rect.width));
 
     if (isFallbackMode && fallbackChapters.length > 0) {
-      const targetIdx = Math.floor(targetPercent * fallbackChapters.length);
+      const targetIdx = Math.min(fallbackChapters.length - 1, Math.floor(targetPercent * fallbackChapters.length));
       loadFallbackChapter(targetIdx);
     } else if (currentBook && currentBook.locations && currentBook.locations.total > 0) {
       const targetCfi = currentBook.locations.cfiFromPercentage(targetPercent);
@@ -1293,9 +1303,16 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-// Service Worker Registration
+// Service Worker: Disable/unregister in local desktop app to avoid stale caches; enable on HTTPS
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+    if (isLocal) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister());
+      }).catch(() => {});
+    } else {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   });
 }

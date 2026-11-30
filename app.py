@@ -37,8 +37,15 @@ def main():
     server_thread = threading.Thread(target=start_server, args=(port,), daemon=True)
     server_thread.start()
 
+    storage_dir = os.path.join(DIR, ".lumina_data")
+    os.makedirs(storage_dir, exist_ok=True)
+
+    ico_path = os.path.join(DIR, "icons", "app.ico")
+    if not os.path.exists(ico_path):
+        ico_path = None
+
     # Native desktop application window
-    window = webview.create_window(
+    webview.create_window(
         title="Lumina EPUB Reader",
         url=f"http://127.0.0.1:{port}/index.html",
         width=1260,
@@ -49,7 +56,12 @@ def main():
         zoomable=True
     )
 
-    webview.start(debug=False)
+    webview.start(
+        debug=False,
+        private_mode=False,
+        storage_path=storage_dir,
+        icon=ico_path
+    )
     sys.exit(0)
 
 if __name__ == "__main__":
