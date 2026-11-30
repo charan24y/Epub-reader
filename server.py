@@ -36,6 +36,7 @@ def run():
     
     webbrowser.open(url)
     
+    socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", port), Handler) as httpd:
         try:
             httpd.serve_forever()
