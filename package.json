@@ -1,0 +1,16 @@
+{
+  "name": "lumina-epub-reader",
+  "version": "1.0.0",
+  "description": "Ergonomic, modern, open-source personal EPUB reader.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "serve": "node server.js"
+  },
+  "keywords": ["epub", "reader", "ebook", "open-source", "pwa", "electron"],
+  "author": "charan reddy",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^34.0.0"
+  }
+}

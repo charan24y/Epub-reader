@@ -1,0 +1,19 @@
+{
+  "name": "Lumina EPUB Reader",
+  "short_name": "Lumina",
+  "description": "Ergonomic, distraction-free, open-source personal EPUB reader.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["books", "productivity", "utilities"]
+}
