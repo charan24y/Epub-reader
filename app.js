@@ -127,6 +127,7 @@ let isFallbackMode = false;
 let fallbackZip = null;
 let fallbackChapters = [];
 let fallbackTitlesMap = {};
+let fallbackMediaCache = {};
 let fallbackCurrentChapterIndex = 0;
 
 // Text-to-Speech State
@@ -468,6 +469,59 @@ async function openBookFromRecord(record) {
   }
 }
 
+function resolveZipPath(baseFilePath, relativeRef) {
+  let cleanRef = relativeRef.split("#")[0].split("?")[0].trim();
+  try { cleanRef = decodeURIComponent(cleanRef); } catch (_) {}
+  if (cleanRef.startsWith("/")) {
+    return cleanRef.replace(/^\/+/, "");
+  }
+  const baseParts = baseFilePath.includes("/") ? baseFilePath.split("/").slice(0, -1) : [];
+  const relParts = cleanRef.split("/");
+  for (const part of relParts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (baseParts.length > 0) baseParts.pop();
+    } else {
+      baseParts.push(part);
+    }
+  }
+  return baseParts.join("/");
+}
+
+function findZipFile(zip, baseFilePath, rawRef) {
+  const resolved = resolveZipPath(baseFilePath, rawRef);
+  let f = zip.file(resolved) || zip.file(rawRef);
+  if (f) return f;
+
+  // Case-insensitive & basename fallback
+  const lowerResolved = resolved.toLowerCase();
+  const baseName = resolved.split("/").pop().toLowerCase();
+  let basenameMatch = null;
+  for (const key of Object.keys(zip.files)) {
+    if (zip.files[key].dir) continue;
+    const lowerKey = key.toLowerCase();
+    if (lowerKey === lowerResolved) return zip.files[key];
+    if (!basenameMatch && lowerKey.split("/").pop() === baseName) {
+      basenameMatch = zip.files[key];
+    }
+  }
+  return basenameMatch;
+}
+
+function getMimeType(filePath) {
+  const ext = filePath.split("?")[0].split("#")[0].split(".").pop().toLowerCase();
+  const map = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    bmp: "image/bmp"
+  };
+  return map[ext] || "image/jpeg";
+}
+
 // Engine 2: Unpacks and displays chapters directly from the ZIP
 async function openBookWithDirectZipExtractor(record) {
   try {
@@ -475,42 +529,107 @@ async function openBookWithDirectZipExtractor(record) {
     viewerEl.innerHTML = "";
 
     const zip = await JSZip.loadAsync(record.fileData.slice(0));
-
-    // Try to extract real chapter titles from toc.ncx or nav.xhtml
+    fallbackMediaCache = {};
     fallbackTitlesMap = {};
+
+    // Try to parse OPF for spine order, metadata, and cover
+    let opfPath = null;
+    let spineChapters = [];
     try {
-      const ncxFile = zip.file("OEBPS/toc.ncx") || zip.file("toc.ncx");
-      if (ncxFile) {
-        const ncxText = await ncxFile.async("string");
-        const navRegex = /<navPoint[^>]*>[\s\S]*?<text>(.*?)<\/text>[\s\S]*?<content\s+src=["']([^"']+)["']/gi;
-        let m;
-        while ((m = navRegex.exec(ncxText)) !== null) {
-          const title = m[1].trim();
-          const src = m[2].split("#")[0].split("/").pop();
-          fallbackTitlesMap[src] = title;
+      const containerFile = zip.file("META-INF/container.xml");
+      if (containerFile) {
+        const containerXml = await containerFile.async("string");
+        const m = containerXml.match(/full-path=["']([^"']+)["']/i);
+        if (m) opfPath = m[1];
+      }
+      if (!opfPath) {
+        opfPath = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".opf"));
+      }
+      if (opfPath && zip.file(opfPath)) {
+        const opfText = await zip.file(opfPath).async("string");
+        const doc = new DOMParser().parseFromString(opfText, "application/xml");
+
+        // Manifest map: id -> { href, mediaType }
+        const manifest = {};
+        const items = doc.querySelectorAll("manifest > item, item");
+        items.forEach((it) => {
+          const id = it.getAttribute("id");
+          const href = it.getAttribute("href");
+          const mt = it.getAttribute("media-type") || "";
+          if (id && href) manifest[id] = { href, mediaType: mt };
+        });
+
+        // Extract spine chapter order
+        const itemrefs = doc.querySelectorAll("spine > itemref, itemref");
+        itemrefs.forEach((ref) => {
+          const idref = ref.getAttribute("idref");
+          if (idref && manifest[idref]) {
+            const fullHref = resolveZipPath(opfPath, manifest[idref].href);
+            if (zip.file(fullHref)) {
+              spineChapters.push(fullHref);
+            }
+          }
+        });
+
+        // Extract cover image for library card if missing
+        if (!record.cover) {
+          let coverHref = null;
+          const coverMeta = doc.querySelector('meta[name="cover"]');
+          if (coverMeta) {
+            const coverId = coverMeta.getAttribute("content");
+            if (coverId && manifest[coverId] && manifest[coverId].mediaType.startsWith("image/")) {
+              coverHref = manifest[coverId].href;
+            }
+          }
+          if (!coverHref) {
+            const covItem = doc.querySelector('item[properties*="cover-image"]');
+            if (covItem) coverHref = covItem.getAttribute("href");
+          }
+          if (coverHref) {
+            const covFile = findZipFile(zip, opfPath, coverHref);
+            if (covFile) {
+              const b64 = await covFile.async("base64");
+              record.cover = `data:${getMimeType(coverHref)};base64,${b64}`;
+            }
+          }
         }
       }
     } catch (_) {}
 
-    // Find all readable chapters (.xhtml, .html)
-    const chapterFiles = [];
-    zip.forEach((path, file) => {
-      if (!file.dir && /\.(x?html?)$/i.test(path) && !path.includes("META-INF") && !path.includes("toc.") && !path.includes("nav.")) {
-        chapterFiles.push(path);
+    // Try to extract real chapter titles from toc.ncx or nav.xhtml
+    try {
+      const ncxKey = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".ncx"));
+      if (ncxKey && zip.file(ncxKey)) {
+        const ncxText = await zip.file(ncxKey).async("string");
+        const navRegex = /<navPoint[^>]*>[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\s+src=["']([^"']+)["']/gi;
+        let m;
+        while ((m = navRegex.exec(ncxText)) !== null) {
+          const title = m[1].replace(/<[^>]+>/g, "").trim();
+          const src = m[2].split("#")[0].split("/").pop();
+          if (title && src) fallbackTitlesMap[src] = title;
+        }
       }
-    });
+    } catch (_) {}
+
+    // Use spine order if valid; otherwise discover and naturally sort HTML files
+    let chapterFiles = spineChapters;
+    if (chapterFiles.length === 0) {
+      zip.forEach((path, file) => {
+        if (!file.dir && /\.(x?html?)$/i.test(path) && !path.includes("META-INF") && !path.includes("toc.") && !path.includes("nav.")) {
+          chapterFiles.push(path);
+        }
+      });
+      chapterFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    }
 
     if (chapterFiles.length === 0) {
       throw new Error("No readable chapters found.");
     }
 
-    // Sort chapters naturally (chap_00001, chap_00002, etc.)
-    chapterFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-
     isFallbackMode = true;
     fallbackZip = zip;
     fallbackChapters = chapterFiles;
-    fallbackCurrentChapterIndex = record.chapterIndex || 0;
+    fallbackCurrentChapterIndex = Math.min(record.chapterIndex || 0, chapterFiles.length - 1);
 
     // Build Table of Contents list
     tocList.innerHTML = "";
@@ -562,6 +681,19 @@ async function openBookWithDirectZipExtractor(record) {
   }
 }
 
+async function getZipMediaDataUrl(chPath, rawRef) {
+  const resolved = resolveZipPath(chPath, rawRef);
+  if (fallbackMediaCache[resolved]) return fallbackMediaCache[resolved];
+
+  const imgFile = findZipFile(fallbackZip, chPath, rawRef);
+  if (!imgFile) return null;
+
+  const b64 = await imgFile.async("base64");
+  const dataUrl = `data:${getMimeType(imgFile.name)};base64,${b64}`;
+  fallbackMediaCache[resolved] = dataUrl;
+  return dataUrl;
+}
+
 async function loadFallbackChapter(index) {
   if (!fallbackZip || !fallbackChapters[index]) return;
   fallbackCurrentChapterIndex = index;
@@ -572,20 +704,29 @@ async function loadFallbackChapter(index) {
 
   let content = await file.async("string");
 
-  // Resolve and inline any local chapter images from the zip
-  const imgRegex = /src=["']([^"']+)["']/g;
-  const matches = [...content.matchAll(imgRegex)];
+  // Resolve and inline local images in src="", xlink:href="", and href="" on <image>
+  const attrRegex = /(src|xlink:href|href)=["']([^"']+\.(?:png|jpe?g|gif|webp|svg|bmp)(?:\?[^"']*)?)["']/gi;
+  const matches = [...content.matchAll(attrRegex)];
   for (const m of matches) {
+    const attrName = m[1];
+    const rawSrc = m[2];
+    if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("http")) {
+      const dataUrl = await getZipMediaDataUrl(chPath, rawSrc);
+      if (dataUrl) {
+        content = content.replaceAll(m[0], `${attrName}="${dataUrl}"`);
+      }
+    }
+  }
+
+  // Also resolve CSS url(...) images if any
+  const cssUrlRegex = /url\(["']?([^"')]+\.(?:png|jpe?g|gif|webp|svg|bmp))["']?\)/gi;
+  const cssMatches = [...content.matchAll(cssUrlRegex)];
+  for (const m of cssMatches) {
     const rawSrc = m[1];
     if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("http")) {
-      const dir = chPath.includes("/") ? chPath.substring(0, chPath.lastIndexOf("/") + 1) : "";
-      const resolvedPath = (dir + rawSrc).replace(/\/+/g, "/");
-      const imgFile = fallbackZip.file(resolvedPath) || fallbackZip.file(rawSrc);
-      if (imgFile) {
-        const b64 = await imgFile.async("base64");
-        const ext = rawSrc.split(".").pop().toLowerCase();
-        const mime = ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "svg" ? "image/svg+xml" : "image/jpeg";
-        content = content.replaceAll(m[0], `src="data:${mime};base64,${b64}"`);
+      const dataUrl = await getZipMediaDataUrl(chPath, rawSrc);
+      if (dataUrl) {
+        content = content.replaceAll(m[0], `url("${dataUrl}")`);
       }
     }
   }
