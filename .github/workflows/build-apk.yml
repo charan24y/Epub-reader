@@ -5,6 +5,8 @@ on:
   push:
     tags:
       - "v*"
+    paths:
+      - ".github/workflows/build-apk.yml"
 
 jobs:
   build-apk:
@@ -27,6 +29,9 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Prepare web assets & Capacitor Android project
         run: |
           mkdir -p www
@@ -42,7 +47,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../Lumina-Reader.apk
 
       - name: Upload APK Artifact
