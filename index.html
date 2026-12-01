@@ -886,6 +886,88 @@
       color: #cbd5e1;
     }
 
+    /* Interactive Preview Warmth Controls & Comparison Table */
+    .preview-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .warmth-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 5px 12px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .warmth-pill input[type="range"] {
+      width: 72px;
+      accent-color: #f59e0b;
+      cursor: pointer;
+    }
+
+    .sim-warmth-tint {
+      position: absolute;
+      inset: 0;
+      border-radius: 28px;
+      pointer-events: none;
+      background: rgba(255, 148, 45, 0);
+      mix-blend-mode: multiply;
+      z-index: 5;
+      transition: background 0.15s;
+    }
+
+    .compare-table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .compare-table th, .compare-table td {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .compare-table thead th {
+      background: rgba(15, 23, 42, 0.65);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .compare-table thead th.lumina-col {
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .compare-table td.lumina-col {
+      background: rgba(16, 185, 129, 0.04);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .compare-table tr:last-child td { border-bottom: none; }
+    .badge-yes { color: #34d399; font-weight: 800; }
+    .badge-no { color: #94a3b8; }
+
     /* FAQ Accordion */
     .faq-list {
       max-width: 780px;
@@ -1021,13 +1103,13 @@
       <a href="#top" class="brand">
         <img src="icons/icon-192.png" alt="Lumina">
         <span>Lumina</span>
-        <span class="brand-tag">v1.0.3</span>
+        <span class="brand-tag">v1.1.0</span>
       </a>
       <div class="nav-links">
         <a href="#preview" class="nav-item hide-sm">Preview</a>
+        <a href="#compare" class="nav-item hide-sm">vs WPS</a>
         <a href="#download" class="nav-item hide-sm">Download</a>
         <a href="#features" class="nav-item hide-sm">Features</a>
-        <a href="#faq" class="nav-item hide-sm">FAQ</a>
         <a href="#download" class="btn btn-apk btn-pill">Get App</a>
       </div>
     </nav>
@@ -1064,25 +1146,32 @@
     </div>
 
     <div class="hero-meta">
-      <span>&bull; v1.0.3 Release (~4.3 MB APK)</span>
-      <span>&bull; Android 7+ &amp; Windows 10/11</span>
+      <span>&bull; v1.1.0 Pro Release (~4.3 MB APK)</span>
+      <span>&bull; Full-Book Search &amp; Highlighter</span>
       <span>&bull; 100% Local &amp; Private</span>
-      <span>&bull; MIT Open Source</span>
+      <span>&bull; Zero Ads / Zero Paywalls</span>
     </div>
 
     <!-- Interactive Theme Preview Showcase (Visual Demo Only) -->
     <section class="showcase-stage reveal" id="preview" aria-label="App Visual Showcase">
+      <div class="sim-warmth-tint" id="simWarmthTint" aria-hidden="true"></div>
       <div class="showcase-toolbar">
         <div class="window-dots">
           <span></span><span></span><span></span>
-          <span class="window-label">Inside the App — Try all 5 Themes</span>
+          <span class="window-label">Inside v1.1 — Try Themes &amp; Night Warmth</span>
         </div>
-        <div class="theme-pills" role="group" aria-label="Preview reader theme">
-          <button type="button" class="theme-btn" data-theme="light"><span class="swatch" style="background:#ffffff"></span>Day</button>
-          <button type="button" class="theme-btn" data-theme="sepia"><span class="swatch" style="background:#e9dec7"></span>Sepia</button>
-          <button type="button" class="theme-btn" data-theme="sage"><span class="swatch" style="background:#9bbf9b"></span>Sage</button>
-          <button type="button" class="theme-btn active" data-theme="slate"><span class="swatch" style="background:#1e293b"></span>Slate</button>
-          <button type="button" class="theme-btn" data-theme="midnight"><span class="swatch" style="background:#000000"></span>OLED</button>
+        <div class="preview-controls">
+          <label class="warmth-pill" title="Preview Blue-Light Comfort Filter">
+            <span>Warmth</span>
+            <input type="range" id="previewWarmth" min="0" max="42" value="0" aria-label="Preview warmth level">
+          </label>
+          <div class="theme-pills" role="group" aria-label="Preview reader theme">
+            <button type="button" class="theme-btn" data-theme="light"><span class="swatch" style="background:#ffffff"></span>Day</button>
+            <button type="button" class="theme-btn" data-theme="sepia"><span class="swatch" style="background:#e9dec7"></span>Sepia</button>
+            <button type="button" class="theme-btn" data-theme="sage"><span class="swatch" style="background:#9bbf9b"></span>Sage</button>
+            <button type="button" class="theme-btn active" data-theme="slate"><span class="swatch" style="background:#1e293b"></span>Slate</button>
+            <button type="button" class="theme-btn" data-theme="midnight"><span class="swatch" style="background:#000000"></span>OLED</button>
+          </div>
         </div>
       </div>
 
@@ -1136,8 +1225,8 @@
               </div>
               <div class="phone-prose">
                 <h4>Beneath the Lanterns</h4>
-                <p>Clean breathing room on every line. Words never crowd the edges, so midnight chapters feel as calm as paper.</p>
-                <p>Swipe left or right effortlessly between sections with zero stutter.</p>
+                <p><mark style="background:rgba(250,204,21,0.34); color:inherit; border-radius:4px; padding:1px 3px;">Clean breathing room on every line.</mark> Words never crowd the edges, so midnight chapters feel as calm as paper.</p>
+                <p>Highlight quotes, add notes, or swipe effortlessly between sections.</p>
               </div>
             </div>
             <div class="phone-tts">
@@ -1149,6 +1238,53 @@
       </div>
     </section>
   </header>
+
+  <!-- Comparison Section -->
+  <section class="section" id="compare">
+    <div class="section-head reveal">
+      <span class="section-kicker">Purpose-Built vs Bloatware</span>
+      <h2>Why Readers Switch from WPS Office</h2>
+      <p>Keep WPS for spreadsheets and work PDFs — use Lumina when you want the ultimate, distraction-free book experience.</p>
+    </div>
+    <div class="compare-table-wrap reveal">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th class="lumina-col">Lumina Reader v1.1</th>
+            <th>WPS Office</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>3D Hardcover Bookshelf &amp; Streaks</strong></td>
+            <td class="lumina-col"><span class="badge-yes">Yes</span> — Covers, daily stats &amp; Hero resume</td>
+            <td class="badge-no">Generic office file list</td>
+          </tr>
+          <tr>
+            <td><strong>4-Color Highlighter &amp; Markdown Export</strong></td>
+            <td class="lumina-col"><span class="badge-yes">100% Free</span> — Unlimited notes &amp; <code>.md</code> export</td>
+            <td class="badge-no">Paywalled behind VIP / PDF Pro</td>
+          </tr>
+          <tr>
+            <td><strong>Full-Book Instant Chapter Search</strong></td>
+            <td class="lumina-col"><span class="badge-yes">Yes</span> — Searches 500+ chapters in &lt;1s</td>
+            <td class="badge-no">Single-doc / sluggish on EPUBs</td>
+          </tr>
+          <tr>
+            <td><strong>Mid-Chapter Paragraph Memory &amp; Warmth Filter</strong></td>
+            <td class="lumina-col"><span class="badge-yes">Yes</span> — Exact scroll restore + Night Warmth</td>
+            <td class="badge-no">Basic fixed document zoom</td>
+          </tr>
+          <tr>
+            <td><strong>Ads, Logins &amp; Install Size</strong></td>
+            <td class="lumina-col"><span class="badge-yes">~4.3 MB</span> — Zero ads, zero accounts</td>
+            <td class="badge-no">Large suite with ads &amp; cloud prompts</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 
   <!-- Downloads Section -->
   <section class="section" id="download">
@@ -1165,7 +1301,7 @@
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
           </div>
           <div class="specs-row">
-            <span class="spec-pill green">v1.0.3 APK</span>
+            <span class="spec-pill green">v1.1.0 APK</span>
             <span class="spec-pill">~4.3 MB</span>
             <span class="spec-pill">Android 7+</span>
           </div>
@@ -1236,23 +1372,23 @@
     <div class="bento">
       <div class="bento-card wide spotlight reveal">
         <div class="bento-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
-        <h3>3D Bookshelf &amp; Instant Large-Book Engine</h3>
-        <p>Import massive 500+ chapter web novels or classic EPUBs in seconds. Automatic cover art extraction, reading streaks, bookmarks, and a Hero "Continue Reading" card welcome you the moment the app opens.</p>
+        <h3>4-Color Highlighter, Study Notes &amp; Full-Book Search</h3>
+        <p>Select any quote to highlight in Gold, Sky, Emerald, or Rose, attach personal study notes, export everything as clean Markdown (<code>.md</code>), or search across 500+ chapters in a split second.</p>
         <div class="stat-chip-row">
-          <span class="stat-chip">500+ Chapter Ready</span>
-          <span class="stat-chip">Real Cover Art</span>
-          <span class="stat-chip">Favorites &amp; Search</span>
+          <span class="stat-chip">Markdown Export</span>
+          <span class="stat-chip">Full-Book Search</span>
+          <span class="stat-chip">Mid-Chapter Scroll Memory</span>
         </div>
       </div>
 
       <div class="bento-card wide spotlight reveal">
         <div class="bento-icon" style="color:#fbbf24; background:rgba(251,191,36,0.12);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div>
-        <h3>Spacious Mobile Typography &amp; 5 Calibrated Themes</h3>
-        <p>Switch seamlessly between Day, Warm Sepia, Forest Sage, Midnight Slate, and True OLED Black. Fine-tune font family (Serif, Sans, Mono, Accessible), comfortable line gaps, margins, and justification.</p>
+        <h3>Night Warmth Filter, Streaks &amp; 5 Eye-Care Themes</h3>
+        <p>Blend a gentle Night Warmth blue-light filter over Day, Sepia, Sage, Slate, or OLED Black. Track daily reading minutes and streaks alongside roomy mobile typography.</p>
         <div class="stat-chip-row">
+          <span class="stat-chip">Blue-Light Warmth Slider</span>
+          <span class="stat-chip">Daily Streaks</span>
           <span class="stat-chip">OLED Pitch Black</span>
-          <span class="stat-chip">Touch Swipe Chapters</span>
-          <span class="stat-chip">Generous Side Breathing Room</span>
         </div>
       </div>
 
@@ -1299,13 +1435,13 @@
   </section>
 
   <footer>
-    <p>Lumina EPUB Reader &bull; Native Offline App &bull; <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener">GitHub Source</a> &bull; <a href="https://github.com/charan24y/Epub-reader/releases/latest" target="_blank" rel="noopener">Latest Releases (v1.0.3)</a></p>
+    <p>Lumina EPUB Reader &bull; Native Offline App &bull; <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener">GitHub Source</a> &bull; <a href="https://github.com/charan24y/Epub-reader/releases/latest" target="_blank" rel="noopener">Latest Releases (v1.1.0)</a></p>
   </footer>
 
   <!-- Mobile Sticky Download Dock -->
   <div class="mobile-dock" aria-label="Quick Mobile Download">
     <div>
-      <div style="font-weight:800; font-size:0.86rem; color:#f8fafc;">Lumina v1.0.3</div>
+      <div style="font-weight:800; font-size:0.86rem; color:#f8fafc;">Lumina v1.1.0</div>
       <div style="font-size:0.72rem; color:#94a3b8;">Offline Android APK (~4.3 MB)</div>
     </div>
     <a href="https://github.com/charan24y/Epub-reader/releases/latest/download/Lumina-Reader.apk" class="btn btn-apk btn-pill">Download APK</a>
@@ -1347,6 +1483,14 @@
           phone.setAttribute('data-theme', theme);
         });
       });
+
+      const previewWarmth = document.getElementById('previewWarmth');
+      const simWarmthTint = document.getElementById('simWarmthTint');
+      if (previewWarmth && simWarmthTint) {
+        previewWarmth.addEventListener('input', () => {
+          simWarmthTint.style.background = `rgba(255, 148, 45, ${(previewWarmth.value / 100).toFixed(2)})`;
+        });
+      }
 
       // Toast helper
       const toastEl = document.getElementById('toast');

@@ -115,7 +115,8 @@ const defaultSettings = {
   lineSpacing: 1.8,
   paraSpacing: "1.45em",
   contentWidth: "820px",
-  textAlign: "left"
+  textAlign: "left",
+  warmth: 0
 };
 
 let currentSettings = { ...defaultSettings };
@@ -146,6 +147,10 @@ let toastTimer = null;
 let lastFocusedBeforeModal = null;
 let dragDepth = 0;
 let currentShelfFilter = "all";
+let pendingSelectionText = "";
+let pendingSearchJumpQuery = "";
+let pendingRestoreScrollRatio = 0;
+let scrollSaveTimer = null;
 
 // ==========================================
 // 3. UI References
@@ -196,9 +201,10 @@ const tocSearchInput = document.getElementById("tocSearchInput");
 const bookmarksList = document.getElementById("bookmarksList");
 const toastBanner = document.getElementById("toastBanner");
 
-// Buttons
+// Buttons & Pro Controls
 const btnBackToShelf = document.getElementById("btnBackToShelf");
 const btnToc = document.getElementById("btnToc");
+const btnBookSearch = document.getElementById("btnBookSearch");
 const btnAppearance = document.getElementById("btnAppearance");
 const btnTts = document.getElementById("btnTts");
 const btnBookmark = document.getElementById("btnBookmark");
@@ -219,6 +225,30 @@ const fontSizeSlider = document.getElementById("fontSizeSlider");
 const fontSizeVal = document.getElementById("fontSizeVal");
 const btnFontDec = document.getElementById("btnFontDec");
 const btnFontInc = document.getElementById("btnFontInc");
+const warmthOverlay = document.getElementById("warmthOverlay");
+const warmthSlider = document.getElementById("warmthSlider");
+const warmthVal = document.getElementById("warmthVal");
+
+// Pro Features UI
+const chapterScrollFill = document.getElementById("chapterScrollFill");
+const selectionMenu = document.getElementById("selectionMenu");
+const btnSelNote = document.getElementById("btnSelNote");
+const btnSelCopy = document.getElementById("btnSelCopy");
+const btnSelSpeak = document.getElementById("btnSelSpeak");
+const bookSearchModal = document.getElementById("bookSearchModal");
+const btnCloseBookSearch = document.getElementById("btnCloseBookSearch");
+const bookSearchInput = document.getElementById("bookSearchInput");
+const btnRunBookSearch = document.getElementById("btnRunBookSearch");
+const bookSearchStatus = document.getElementById("bookSearchStatus");
+const bookSearchResults = document.getElementById("bookSearchResults");
+const notePromptModal = document.getElementById("notePromptModal");
+const btnCloseNoteModal = document.getElementById("btnCloseNoteModal");
+const btnCancelNote = document.getElementById("btnCancelNote");
+const btnSaveNote = document.getElementById("btnSaveNote");
+const noteQuotePreview = document.getElementById("noteQuotePreview");
+const noteTextarea = document.getElementById("noteTextarea");
+const highlightsList = document.getElementById("highlightsList");
+const btnExportNotes = document.getElementById("btnExportNotes");
 
 // TTS Bar
 const ttsBar = document.getElementById("ttsBar");
@@ -301,6 +331,7 @@ function saveUserSettings() {
 async function showBookshelfView() {
   activeView = "bookshelf";
   stopTts();
+  hideSelectionMenu();
   closeAllDrawers();
   closeAllModals();
   if (document.body.classList.contains("fullscreen-mode")) {
@@ -311,6 +342,7 @@ async function showBookshelfView() {
   bookshelfView.style.display = "flex";
   document.title = "Lumina - Personal Library";
 
+  renderSanctuaryStats();
   await renderBookshelf(shelfSearchInput.value);
 }
 
@@ -516,6 +548,11 @@ function applyVisualSettings() {
 
   fontSizeSlider.value = currentSettings.fontSize;
   fontSizeVal.textContent = currentSettings.fontSize + "px";
+
+  const warmth = Math.max(0, Math.min(45, parseInt(currentSettings.warmth || 0, 10)));
+  if (warmthSlider) warmthSlider.value = warmth;
+  if (warmthVal) warmthVal.textContent = warmth + "%";
+  if (warmthOverlay) warmthOverlay.style.background = `rgba(255, 148, 45, ${(warmth / 100).toFixed(2)})`;
 
   document.querySelectorAll("#lineSpacingPills .pill").forEach((btn) => {
     const active = parseFloat(btn.dataset.spacing) === currentSettings.lineSpacing;
@@ -887,9 +924,11 @@ async function openBookWithDirectZipExtractor(record, silentOnFail = false) {
     fallbackZip = zip;
     fallbackChapters = chapterFiles;
     fallbackCurrentChapterIndex = Math.min(record.chapterIndex || 0, chapterFiles.length - 1);
+    pendingRestoreScrollRatio = typeof record.chapterScrollRatio === "number" ? record.chapterScrollRatio : 0;
 
     tocSearchInput.value = "";
     renderFallbackTocList();
+    renderHighlightsList();
 
     let frame = document.getElementById("directViewerFrame");
     if (!frame) {
@@ -971,9 +1010,13 @@ async function getZipMediaDataUrl(chPath, rawRef) {
   return dataUrl;
 }
 
-async function loadFallbackChapter(index) {
+async function loadFallbackChapter(index, preserveScroll = false) {
   if (!fallbackZip || !fallbackChapters[index]) return;
   if (isTtsPlaying) stopTts();
+  hideSelectionMenu();
+  if (!preserveScroll && index !== fallbackCurrentChapterIndex) {
+    pendingRestoreScrollRatio = 0;
+  }
 
   fallbackCurrentChapterIndex = index;
 
@@ -1134,6 +1177,21 @@ async function loadFallbackChapter(index) {
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      mark.lumina-hl {
+        border-radius: 3px;
+        padding: 0 2px;
+        color: inherit !important;
+      }
+      mark.lumina-hl.hl-gold { background: rgba(250, 204, 21, 0.34) !important; }
+      mark.lumina-hl.hl-sky { background: rgba(56, 189, 248, 0.32) !important; }
+      mark.lumina-hl.hl-emerald { background: rgba(52, 211, 153, 0.32) !important; }
+      mark.lumina-hl.hl-rose { background: rgba(251, 113, 133, 0.32) !important; }
+      mark.lumina-search-hit {
+        background: rgba(251, 191, 36, 0.55) !important;
+        color: #111827 !important;
+        border-radius: 4px;
+        padding: 0 3px;
+      }
     </style>
   `;
 
@@ -1164,12 +1222,65 @@ async function loadFallbackChapter(index) {
 
   const frame = document.getElementById("directViewerFrame");
   if (frame) {
+    if (chapterScrollFill) chapterScrollFill.style.width = "0%";
     frame.srcdoc = content;
     frame.onload = () => {
       try {
         const doc = frame.contentDocument;
-        frame.contentWindow.scrollTo(0, 0);
-        frame.contentWindow.addEventListener("keyup", handleKeyboardNav);
+        const win = frame.contentWindow;
+        win.addEventListener("keyup", handleKeyboardNav);
+        win.addEventListener("keydown", handleGlobalShortcuts);
+
+        // Apply persisted highlights & pending search hit jump
+        applyHighlightsToDocument(doc, index);
+        if (pendingSearchJumpQuery) {
+          const hitEl = highlightAndScrollToQuery(doc, pendingSearchJumpQuery);
+          pendingSearchJumpQuery = "";
+          if (!hitEl) win.scrollTo(0, 0);
+        } else if (pendingRestoreScrollRatio > 0.01) {
+          const ratio = pendingRestoreScrollRatio;
+          pendingRestoreScrollRatio = 0;
+          setTimeout(() => {
+            const maxScroll = Math.max(0, doc.documentElement.scrollHeight - win.innerHeight);
+            win.scrollTo(0, Math.round(maxScroll * ratio));
+          }, 50);
+        } else {
+          win.scrollTo(0, 0);
+        }
+
+        // Scroll hairline & mid-chapter position persistence
+        win.addEventListener("scroll", () => {
+          const maxScroll = Math.max(1, doc.documentElement.scrollHeight - win.innerHeight);
+          const ratio = Math.max(0, Math.min(1, win.scrollY / maxScroll));
+          if (chapterScrollFill) chapterScrollFill.style.width = `${Math.round(ratio * 100)}%`;
+          if (currentBookMeta) {
+            currentBookMeta.chapterScrollRatio = ratio;
+            clearTimeout(scrollSaveTimer);
+            scrollSaveTimer = setTimeout(() => dbSaveBook(currentBookMeta), 350);
+          }
+        }, { passive: true });
+
+        // Passage selection toolbar (desktop + mobile)
+        const checkSelection = () => {
+          setTimeout(() => {
+            try {
+              const sel = doc.getSelection();
+              const txt = sel ? sel.toString().replace(/\s+/g, " ").trim() : "";
+              if (txt.length >= 3) {
+                pendingSelectionText = txt;
+                if (selectionMenu) selectionMenu.style.display = "flex";
+              } else {
+                hideSelectionMenu();
+              }
+            } catch (_) {}
+          }, 90);
+        };
+        doc.addEventListener("mouseup", checkSelection);
+        doc.addEventListener("touchend", checkSelection, { passive: true });
+        doc.addEventListener("selectionchange", () => {
+          const sel = doc.getSelection();
+          if (!sel || !sel.toString().trim()) hideSelectionMenu();
+        });
 
         // Mobile touch swipe navigation between chapters
         let touchStartX = 0;
@@ -1255,7 +1366,10 @@ async function loadFallbackChapter(index) {
 
 function renderFallbackCurrentChapter() {
   if (isFallbackMode && fallbackChapters.length > 0) {
-    loadFallbackChapter(fallbackCurrentChapterIndex);
+    if (currentBookMeta && typeof currentBookMeta.chapterScrollRatio === "number") {
+      pendingRestoreScrollRatio = currentBookMeta.chapterScrollRatio;
+    }
+    loadFallbackChapter(fallbackCurrentChapterIndex, true);
   }
 }
 
@@ -1454,16 +1568,29 @@ function handleKeyboardNav(e) {
       }
       break;
     case "Escape":
-      if (tocDrawer.classList.contains("open") || settingsDrawer.classList.contains("open")) {
+      if (selectionMenu && selectionMenu.style.display !== "none") {
+        hideSelectionMenu();
+      } else if (tocDrawer.classList.contains("open") || settingsDrawer.classList.contains("open")) {
         closeAllDrawers();
-      } else if (shortcutsModal.classList.contains("open") || mobileModal.classList.contains("open")) {
+      } else if ((bookSearchModal && bookSearchModal.classList.contains("open")) || (notePromptModal && notePromptModal.classList.contains("open")) || shortcutsModal.classList.contains("open") || mobileModal.classList.contains("open")) {
         closeAllModals();
       } else if (document.body.classList.contains("fullscreen-mode")) {
         toggleFullscreen();
       }
       break;
+    case "/":
+      if (activeView === "reader") openBookSearchModal();
+      break;
   }
 }
+
+function handleGlobalShortcuts(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && activeView === "reader") {
+    e.preventDefault();
+    openBookSearchModal();
+  }
+}
+window.addEventListener("keydown", handleGlobalShortcuts);
 
 window.addEventListener("keyup", handleKeyboardNav);
 
@@ -1729,12 +1856,15 @@ function setupEventListeners() {
   if (btnMobileNext) btnMobileNext.onclick = nextPage;
 
   btnToc.onclick = () => toggleDrawer(tocDrawer);
+  if (btnBookSearch) btnBookSearch.onclick = openBookSearchModal;
   btnAppearance.onclick = () => toggleDrawer(settingsDrawer);
   btnShelfSettings.onclick = () => toggleDrawer(settingsDrawer);
   btnBookmark.onclick = addCurrentBookmark;
   btnFullscreen.onclick = toggleFullscreen;
   btnExitFullscreen.onclick = toggleFullscreen;
   btnTts.onclick = toggleTtsNarration;
+
+  setupProFeatureListeners();
 
   btnCloseToc.onclick = closeAllDrawers;
   btnCloseSettings.onclick = closeAllDrawers;
@@ -1958,6 +2088,14 @@ function closeAllModals() {
     mobileModal.classList.remove("open");
     mobileModal.setAttribute("aria-hidden", "true");
   }
+  if (bookSearchModal) {
+    bookSearchModal.classList.remove("open");
+    bookSearchModal.setAttribute("aria-hidden", "true");
+  }
+  if (notePromptModal) {
+    notePromptModal.classList.remove("open");
+    notePromptModal.setAttribute("aria-hidden", "true");
+  }
   backdrop.classList.remove("active");
   if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
     lastFocusedBeforeModal.focus();
@@ -1999,4 +2137,395 @@ if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   });
+}
+
+// ==========================================
+// 14. Pro Features (Highlights, Search, Notes Export, Warmth & Stats)
+// ==========================================
+
+function setupProFeatureListeners() {
+  // Night Warmth Slider
+  if (warmthSlider) {
+    warmthSlider.oninput = (e) => {
+      currentSettings.warmth = parseInt(e.target.value, 10) || 0;
+      if (warmthVal) warmthVal.textContent = currentSettings.warmth + "%";
+      if (warmthOverlay) warmthOverlay.style.background = `rgba(255, 148, 45, ${(currentSettings.warmth / 100).toFixed(2)})`;
+      saveUserSettings();
+    };
+  }
+
+  // Book Hub 3-tab switcher (Contents / Bookmarks / Notes)
+  document.querySelectorAll("#drawerTabs .drawer-tab").forEach((tab) => {
+    tab.onclick = () => {
+      const target = tab.dataset.tab;
+      document.querySelectorAll("#drawerTabs .drawer-tab").forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle("active", active);
+        t.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      const tocWrap = document.getElementById("tocSearchWrap");
+      const pToc = document.getElementById("tabPanelToc");
+      const pBm = document.getElementById("tabPanelBookmarks");
+      const pHl = document.getElementById("tabPanelHighlights");
+      if (tocWrap) tocWrap.style.display = target === "toc" ? "flex" : "none";
+      if (pToc) pToc.style.display = target === "toc" ? "block" : "none";
+      if (pBm) pBm.style.display = target === "bookmarks" ? "block" : "none";
+      if (pHl) pHl.style.display = target === "highlights" ? "block" : "none";
+      if (target === "highlights") renderHighlightsList();
+    };
+  });
+
+  // Selection Floating Menu actions
+  document.querySelectorAll("#selectionMenu .hl-dot").forEach((dot) => {
+    dot.onclick = () => {
+      if (!pendingSelectionText) return;
+      addHighlight(pendingSelectionText, dot.dataset.color || "gold", "");
+      hideSelectionMenu();
+    };
+  });
+
+  if (btnSelNote) {
+    btnSelNote.onclick = () => {
+      if (!pendingSelectionText) return;
+      if (noteQuotePreview) noteQuotePreview.textContent = `"${pendingSelectionText}"`;
+      if (noteTextarea) noteTextarea.value = "";
+      openModal(notePromptModal);
+      if (noteTextarea) setTimeout(() => noteTextarea.focus(), 60);
+    };
+  }
+
+  if (btnSelCopy) {
+    btnSelCopy.onclick = async () => {
+      if (!pendingSelectionText) return;
+      try {
+        await navigator.clipboard.writeText(pendingSelectionText);
+        showToast("Quote copied to clipboard");
+      } catch (_) {
+        showToast("Unable to copy in this view");
+      }
+      hideSelectionMenu();
+    };
+  }
+
+  if (btnSelSpeak) {
+    btnSelSpeak.onclick = () => {
+      if (!pendingSelectionText || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(pendingSelectionText);
+      u.rate = parseFloat(ttsRateSelect ? ttsRateSelect.value : 1.0) || 1.0;
+      window.speechSynthesis.speak(u);
+      showToast("Reading selected passage aloud");
+      hideSelectionMenu();
+    };
+  }
+
+  if (btnCloseNoteModal) btnCloseNoteModal.onclick = closeAllModals;
+  if (btnCancelNote) btnCancelNote.onclick = closeAllModals;
+  if (btnSaveNote) {
+    btnSaveNote.onclick = () => {
+      const note = noteTextarea ? noteTextarea.value.trim() : "";
+      if (pendingSelectionText) {
+        addHighlight(pendingSelectionText, "gold", note);
+      }
+      hideSelectionMenu();
+      closeAllModals();
+    };
+  }
+
+  if (btnExportNotes) btnExportNotes.onclick = exportHighlightsMarkdown;
+
+  // Full-Book Search Modal
+  if (btnCloseBookSearch) btnCloseBookSearch.onclick = closeAllModals;
+  if (btnRunBookSearch) btnRunBookSearch.onclick = runFullBookSearch;
+  if (bookSearchInput) {
+    bookSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runFullBookSearch();
+      }
+    });
+  }
+
+  // Track active reading minutes every 30s
+  setInterval(() => {
+    if (activeView === "reader" && !document.hidden) {
+      recordReadingTimeTick(0.5);
+    }
+  }, 30000);
+}
+
+function hideSelectionMenu() {
+  if (selectionMenu) selectionMenu.style.display = "none";
+}
+
+function getHighlights() {
+  if (!currentBookId) return [];
+  try {
+    const raw = localStorage.getItem(`lumina_highlights_${currentBookId}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveHighlights(list) {
+  if (!currentBookId) return;
+  localStorage.setItem(`lumina_highlights_${currentBookId}`, JSON.stringify(list));
+  renderHighlightsList();
+  renderSanctuaryStats();
+}
+
+function addHighlight(text, color, note) {
+  if (!currentBookId || !text) return;
+  const list = getHighlights();
+  list.unshift({
+    id: "hl_" + Date.now(),
+    text,
+    color: color || "gold",
+    note: note || "",
+    chapterIndex: fallbackCurrentChapterIndex,
+    chapterTitle: currentChapterLabel || `Chapter ${fallbackCurrentChapterIndex + 1}`,
+    createdAt: new Date().toLocaleDateString()
+  });
+  saveHighlights(list);
+
+  const frame = document.getElementById("directViewerFrame");
+  if (frame && frame.contentDocument) {
+    applyHighlightsToDocument(frame.contentDocument, fallbackCurrentChapterIndex);
+    try { frame.contentDocument.getSelection().removeAllRanges(); } catch (_) {}
+  }
+  showToast(note ? "Highlight & note saved" : "Passage highlighted");
+}
+
+function wrapMatchingTextInDoc(doc, queryText, className, onlyFirst = false) {
+  if (!doc || !doc.body || !queryText || queryText.length < 3) return null;
+  const normalizedTarget = queryText.toLowerCase();
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, null);
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) {
+    if (n.parentElement && (n.parentElement.closest(".lumina-chapter-nav") || n.parentElement.tagName === "MARK")) continue;
+    if (n.nodeValue && n.nodeValue.toLowerCase().includes(normalizedTarget)) {
+      nodes.push(n);
+      if (onlyFirst) break;
+    }
+  }
+  let firstMark = null;
+  for (const textNode of nodes) {
+    const val = textNode.nodeValue;
+    const idx = val.toLowerCase().indexOf(normalizedTarget);
+    if (idx === -1) continue;
+    const before = doc.createTextNode(val.slice(0, idx));
+    const mark = doc.createElement("mark");
+    mark.className = className;
+    mark.textContent = val.slice(idx, idx + queryText.length);
+    const after = doc.createTextNode(val.slice(idx + queryText.length));
+    const frag = doc.createDocumentFragment();
+    frag.append(before, mark, after);
+    textNode.parentNode.replaceChild(frag, textNode);
+    if (!firstMark) firstMark = mark;
+  }
+  return firstMark;
+}
+
+function applyHighlightsToDocument(doc, chapterIdx) {
+  const list = getHighlights().filter((h) => h.chapterIndex === chapterIdx);
+  for (const h of list) {
+    const snippet = h.text.length > 90 ? h.text.slice(0, 90) : h.text;
+    wrapMatchingTextInDoc(doc, snippet, `lumina-hl hl-${h.color || "gold"}`, true);
+  }
+}
+
+function highlightAndScrollToQuery(doc, query) {
+  const mark = wrapMatchingTextInDoc(doc, query, "lumina-search-hit", true);
+  if (mark) {
+    setTimeout(() => mark.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }
+  return mark;
+}
+
+function renderHighlightsList() {
+  if (!highlightsList) return;
+  const list = getHighlights();
+  highlightsList.innerHTML = "";
+  if (list.length === 0) {
+    highlightsList.innerHTML = '<li class="empty-hint">Select any text while reading to highlight or save notes.</li>';
+    return;
+  }
+  list.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = `highlight-item hl-c-${item.color || "gold"}`;
+    li.innerHTML = `
+      <div class="hl-quote">"${escapeHtml(item.text)}"</div>
+      ${item.note ? `<div class="hl-note-text">${escapeHtml(item.note)}</div>` : ""}
+      <div class="hl-meta-row">
+        <span>${escapeHtml(item.chapterTitle || "Chapter")}</span>
+        <button type="button" class="hl-del-btn" aria-label="Delete highlight">Delete</button>
+      </div>
+    `;
+    li.onclick = (e) => {
+      if (e.target.closest(".hl-del-btn")) {
+        e.stopPropagation();
+        saveHighlights(getHighlights().filter((h) => h.id !== item.id));
+        renderFallbackCurrentChapter();
+        return;
+      }
+      if (isFallbackMode && typeof item.chapterIndex === "number") {
+        pendingSearchJumpQuery = item.text.slice(0, 60);
+        loadFallbackChapter(item.chapterIndex);
+        closeAllDrawers();
+      }
+    };
+    highlightsList.appendChild(li);
+  });
+}
+
+async function exportHighlightsMarkdown() {
+  const list = getHighlights();
+  if (list.length === 0) {
+    showToast("Save a highlight or note first to export!");
+    return;
+  }
+  const bookTitle = (currentBookMeta && currentBookMeta.title) || "Lumina Book";
+  const lines = [`# ${bookTitle} — Reading Notes & Highlights`, ""];
+  list.forEach((h, i) => {
+    lines.push(`## ${i + 1}. ${h.chapterTitle || "Passage"}`);
+    lines.push(`> ${h.text}`);
+    if (h.note) lines.push(`**Note:** ${h.note}`);
+    lines.push("");
+  });
+  const md = lines.join("\n");
+  try {
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${bookTitle.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-notes.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Exported Markdown notes!");
+  } catch (_) {
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast("Notes copied as Markdown!");
+    } catch (__) {
+      showToast("Export unavailable here");
+    }
+  }
+}
+
+function openBookSearchModal() {
+  closeAllDrawers();
+  if (!bookSearchModal) return;
+  openModal(bookSearchModal);
+  if (bookSearchInput) setTimeout(() => bookSearchInput.focus(), 60);
+}
+
+async function runFullBookSearch() {
+  const q = bookSearchInput ? bookSearchInput.value.trim() : "";
+  if (!bookSearchResults || !bookSearchStatus) return;
+  bookSearchResults.innerHTML = "";
+
+  if (q.length < 2) {
+    bookSearchStatus.textContent = "Enter at least 2 characters to search.";
+    return;
+  }
+
+  if (!isFallbackMode || !fallbackZip || fallbackChapters.length === 0) {
+    bookSearchStatus.textContent = "Open a book first to search its chapters.";
+    return;
+  }
+
+  bookSearchStatus.textContent = `Searching ${fallbackChapters.length} chapters for "${q}"...`;
+  const qLower = q.toLowerCase();
+  const hits = [];
+
+  for (let i = 0; i < fallbackChapters.length; i++) {
+    const file = fallbackZip.file(fallbackChapters[i]);
+    if (!file) continue;
+    const html = await file.async("string");
+    const plain = html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const idx = plain.toLowerCase().indexOf(qLower);
+    if (idx !== -1) {
+      const start = Math.max(0, idx - 48);
+      const end = Math.min(plain.length, idx + q.length + 72);
+      hits.push({
+        chapterIndex: i,
+        chapterLabel: getFallbackChapterLabel(fallbackChapters[i]),
+        before: plain.slice(start, idx),
+        match: plain.slice(idx, idx + q.length),
+        after: plain.slice(idx + q.length, end)
+      });
+      if (hits.length >= 60) break;
+    }
+  }
+
+  bookSearchStatus.textContent = hits.length > 0
+    ? `Found matches in ${hits.length}${hits.length >= 60 ? "+" : ""} chapters:`
+    : `No matches found for "${q}".`;
+
+  hits.forEach((hit) => {
+    const li = document.createElement("li");
+    li.className = "book-search-hit";
+    li.innerHTML = `
+      <div class="book-search-ch">${escapeHtml(hit.chapterLabel)}</div>
+      <div class="book-search-snippet">...${escapeHtml(hit.before)}<mark>${escapeHtml(hit.match)}</mark>${escapeHtml(hit.after)}...</div>
+    `;
+    li.onclick = () => {
+      pendingSearchJumpQuery = q;
+      loadFallbackChapter(hit.chapterIndex);
+      closeAllModals();
+    };
+    bookSearchResults.appendChild(li);
+  });
+}
+
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+function recordReadingTimeTick(minsDelta) {
+  try {
+    const raw = localStorage.getItem("lumina_stats_v1");
+    const today = getTodayKey();
+    let stats = raw ? JSON.parse(raw) : { todayDate: today, todayMinutes: 0, streak: 1, lastActiveDate: today };
+    if (stats.todayDate !== today) {
+      stats.streak = stats.lastActiveDate ? stats.streak + 1 : 1;
+      stats.todayDate = today;
+      stats.todayMinutes = 0;
+    }
+    stats.todayMinutes = +(stats.todayMinutes + minsDelta).toFixed(1);
+    stats.lastActiveDate = today;
+    localStorage.setItem("lumina_stats_v1", JSON.stringify(stats));
+  } catch (_) {}
+}
+
+function renderSanctuaryStats() {
+  const minsEl = document.getElementById("statTodayMins");
+  const streakEl = document.getElementById("statStreakDays");
+  const notesEl = document.getElementById("statNotesCount");
+  if (!minsEl || !streakEl || !notesEl) return;
+
+  try {
+    const raw = localStorage.getItem("lumina_stats_v1");
+    const today = getTodayKey();
+    const stats = raw ? JSON.parse(raw) : { todayDate: today, todayMinutes: 0, streak: 1 };
+    const mins = stats.todayDate === today ? Math.round(stats.todayMinutes || 0) : 0;
+    minsEl.textContent = `${mins} min`;
+    const streak = stats.streak || 1;
+    streakEl.textContent = `${streak} ${streak === 1 ? "day" : "days"}`;
+
+    let totalHl = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("lumina_highlights_")) {
+        const arr = JSON.parse(localStorage.getItem(k) || "[]");
+        totalHl += arr.length;
+      }
+    }
+    notesEl.textContent = `${totalHl} saved`;
+  } catch (_) {}
 }
