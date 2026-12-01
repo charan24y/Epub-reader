@@ -1067,27 +1067,195 @@
     .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.55s ease, transform 0.55s ease; }
     .reveal.visible { opacity: 1; transform: translateY(0); }
 
+    .mobile-subnav {
+      display: none;
+    }
+    .mobile-preview-switch {
+      display: none;
+    }
+
     @media (max-width: 960px) {
       .showcase-grid { grid-template-columns: minmax(0, 1fr); }
       .download-grid { grid-template-columns: minmax(0, 1fr); }
       .bento-card, .bento-card.wide { grid-column: span 3; }
     }
 
-    @media (max-width: 680px) {
+    @media (max-width: 720px) {
+      .nav-wrap { top: 8px; padding: 0 12px; margin-top: 8px; }
+      nav { padding: 8px 10px 8px 14px; }
       .nav-links a.hide-sm { display: none; }
-      .brand-tag { display: none; }
-      .hero { padding: 38px 18px 28px; }
-      .hero-actions .btn { width: 100%; }
+      .brand-tag { display: inline-flex; font-size: 0.64rem; }
+
+      .mobile-subnav {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 10px 16px 2px;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .mobile-subnav::-webkit-scrollbar { display: none; }
+      .mobile-subnav a {
+        flex-shrink: 0;
+        text-decoration: none;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--muted);
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid var(--border);
+        padding: 6px 13px;
+        border-radius: 99px;
+      }
+      .mobile-subnav a:active { border-color: var(--sky); color: var(--text); }
+
+      .hero { padding: 24px 16px 26px; }
+      .hero-emblem { width: 68px; height: 68px; margin-bottom: 16px; }
+      .hero-emblem img { width: 68px; height: 68px; border-radius: 18px; }
+      .eyebrow-row { margin-bottom: 14px; gap: 8px; }
+      .pill-badge { font-size: 0.7rem; padding: 5px 11px; }
+      .hero h1 { font-size: 2.08rem; line-height: 1.08; margin-bottom: 12px; }
+      .hero-sub { font-size: 0.95rem; line-height: 1.62; margin-bottom: 22px; }
+
+      .hero-actions {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      .hero-actions .btn { min-width: 0; width: 100%; padding: 13px 16px; font-size: 0.92rem; }
+      #heroApkBtn { grid-column: 1 / -1; min-height: 50px; font-size: 0.98rem; }
+      .hero-actions .btn-icon-only { padding: 13px 14px; }
+
+      .hero-meta {
+        gap: 8px;
+        margin-bottom: 28px;
+        font-size: 0.74rem;
+      }
+      .hero-meta span {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border);
+        border-radius: 99px;
+        padding: 4px 10px;
+      }
+
       .showcase-stage { padding: 14px; border-radius: 22px; }
-      .sim-shelf { padding: 16px; }
+      .showcase-toolbar { padding: 2px 2px 14px; margin-bottom: 14px; gap: 10px; }
+      .window-dots { width: 100%; justify-content: space-between; }
+      .window-dots span:nth-child(-n+3) { display: none; }
+      .window-label { margin-left: 0; font-size: 0.76rem; }
+
+      .preview-controls { width: 100%; gap: 8px; }
+      .preview-controls .theme-pills[aria-label="Preview reader font"] { flex: 1; justify-content: space-between; }
+      .warmth-pill { justify-content: space-between; padding: 6px 12px; }
+      .preview-controls .theme-pills[aria-label="Preview reader theme"] {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+        border-radius: 14px;
+      }
+      .preview-controls .theme-pills[aria-label="Preview reader theme"] .theme-btn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 7px 2px;
+        font-size: 0.68rem;
+        border-radius: 10px;
+        justify-content: center;
+      }
+
+      .mobile-preview-switch {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px;
+        margin-bottom: 12px;
+      }
+      .mobile-prev-tab {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 8px 10px;
+        border-radius: 9px;
+        cursor: pointer;
+      }
+      .mobile-prev-tab.active {
+        background: rgba(56, 189, 248, 0.16);
+        color: #ffffff;
+      }
+
+      .showcase-grid.mobile-mode-phone .sim-shelf { display: none; }
+      .showcase-grid.mobile-mode-shelf .sim-phone { display: none; }
+      .sim-shelf { padding: 14px; border-radius: 16px; }
       .books-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
       .books-row .book-3d:nth-child(3) { display: none; }
       .book-3d { padding: 10px; }
-      .bento { grid-template-columns: minmax(0, 1fr); }
-      .bento-card, .bento-card.wide { grid-column: span 1; min-width: 0; }
-      .dl-card { padding: 22px; min-width: 0; }
+      .sim-phone { padding: 10px; border-radius: 22px; }
+      .phone-screen { padding: 16px; }
+
+      .section { padding: 42px 16px; }
+      .section-head { margin-bottom: 24px; }
+      .section-head h2 { font-size: 1.58rem; }
+      .section-head p { font-size: 0.92rem; }
+
+      /* Mobile Card-Style Comparison Table */
+      .compare-table-wrap { background: transparent; border: none; box-shadow: none; overflow: visible; backdrop-filter: none; }
+      .compare-table, .compare-table tbody { display: block; width: 100%; }
+      .compare-table thead { display: none; }
+      .compare-table tr {
+        display: block;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+      }
+      .compare-table td {
+        display: block;
+        padding: 5px 0;
+        border-bottom: none;
+        font-size: 0.86rem;
+      }
+      .compare-table td:first-child {
+        font-size: 0.96rem;
+        margin-bottom: 6px;
+        color: #ffffff;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 8px;
+      }
+      .compare-table td.lumina-col {
+        background: rgba(16, 185, 129, 0.08);
+        border-radius: 10px;
+        padding: 8px 10px;
+        margin-bottom: 6px;
+      }
+      .compare-table td[data-label]::before {
+        content: attr(data-label) " ";
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        display: block;
+        margin-bottom: 2px;
+      }
+      .compare-table td.lumina-col[data-label]::before { color: #34d399; }
+
+      #cardAndroid { order: -1; }
+      .dl-card { padding: 20px; min-width: 0; border-radius: 20px; }
+      .dl-actions .btn { width: 100%; }
+
+      .bento { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .bento-card, .bento-card.wide { grid-column: span 1; min-width: 0; padding: 20px; border-radius: 18px; }
+
+      details.faq { padding: 15px 16px; }
+      footer { padding: 32px 18px 104px; font-size: 0.8rem; }
       .mobile-dock { display: flex; }
-      .toast { bottom: 86px; }
+      .toast { bottom: 86px; width: max-content; max-width: 90vw; text-align: center; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1115,6 +1283,14 @@
         <a href="#download" class="btn btn-apk btn-pill">Get App</a>
       </div>
     </nav>
+    <div class="mobile-subnav" aria-label="Quick sections">
+      <a href="#preview">Preview</a>
+      <a href="#compare">vs WPS</a>
+      <a href="#cardAndroid">Android APK</a>
+      <a href="#cardWindows">Windows</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+    </div>
   </div>
 
   <header class="hero" id="top">
@@ -1181,7 +1357,12 @@
         </div>
       </div>
 
-      <div class="showcase-grid">
+      <div class="mobile-preview-switch" role="tablist" aria-label="Switch mobile preview view">
+        <button type="button" class="mobile-prev-tab active" data-view="phone">Mobile Reader</button>
+        <button type="button" class="mobile-prev-tab" data-view="shelf">3D Bookshelf</button>
+      </div>
+
+      <div class="showcase-grid mobile-mode-phone" id="showcaseGrid">
         <!-- Desktop 3D Bookshelf Mockup -->
         <div class="sim-shelf" id="simShelf" data-theme="slate">
           <div>
@@ -1264,28 +1445,28 @@
         <tbody>
           <tr>
             <td><strong>Boot Speed &amp; Zero Bloat</strong></td>
-            <td class="lumina-col"><span class="badge-yes">&lt;300ms</span> — Cached index, zero ads or cloud popups</td>
-            <td class="badge-no">Seconds to boot + VIP upsells</td>
+            <td class="lumina-col" data-label="Lumina v1.2"><span class="badge-yes">&lt;300ms</span> — Cached index, zero ads or cloud popups</td>
+            <td class="badge-no" data-label="WPS Office">Seconds to boot + VIP upsells</td>
           </tr>
           <tr>
             <td><strong>Editorial Typography &amp; True OLED</strong></td>
-            <td class="lumina-col"><span class="badge-yes">Bundled Offline</span> — Literata, OpenDyslexic &amp; #000 OLED</td>
-            <td class="badge-no">Broken EPUB margins &amp; dark mode</td>
+            <td class="lumina-col" data-label="Lumina v1.2"><span class="badge-yes">Bundled Offline</span> — Literata, OpenDyslexic &amp; #000 OLED</td>
+            <td class="badge-no" data-label="WPS Office">Broken EPUB margins &amp; dark mode</td>
           </tr>
           <tr>
             <td><strong>Spoiler-Free AI Recap &amp; Character Lookup</strong></td>
-            <td class="lumina-col"><span class="badge-yes">Yes</span> — Catch-up beats, "Who?", inline explain</td>
-            <td class="badge-no">None (generic PDF/doc tools)</td>
+            <td class="lumina-col" data-label="Lumina v1.2"><span class="badge-yes">Yes</span> — Catch-up beats, "Who?", inline explain</td>
+            <td class="badge-no" data-label="WPS Office">None (generic PDF/doc tools)</td>
           </tr>
           <tr>
             <td><strong>4-Color Highlights &amp; Notion/MD Export</strong></td>
-            <td class="lumina-col"><span class="badge-yes">100% Free</span> — Notion copy, <code>.md</code> export &amp; sync file</td>
-            <td class="badge-no">Paywalled behind PDF Pro</td>
+            <td class="lumina-col" data-label="Lumina v1.2"><span class="badge-yes">100% Free</span> — Notion copy, <code>.md</code> export &amp; sync file</td>
+            <td class="badge-no" data-label="WPS Office">Paywalled behind PDF Pro</td>
           </tr>
           <tr>
             <td><strong>Full-Book Search &amp; Scroll Memory</strong></td>
-            <td class="lumina-col"><span class="badge-yes">Yes</span> — Instant 500+ ch. search &amp; exact scroll restore</td>
-            <td class="badge-no">Sluggish on long EPUB novels</td>
+            <td class="lumina-col" data-label="Lumina v1.2"><span class="badge-yes">Yes</span> — Instant 500+ ch. search &amp; exact scroll restore</td>
+            <td class="badge-no" data-label="WPS Office">Sluggish on long EPUB novels</td>
           </tr>
         </tbody>
       </table>
@@ -1497,6 +1678,17 @@
           phone.querySelectorAll('.phone-prose h4, .phone-prose p').forEach(el => {
             el.style.fontFamily = btn.dataset.font;
           });
+        });
+      });
+
+      const showcaseGrid = document.getElementById('showcaseGrid');
+      document.querySelectorAll('.mobile-prev-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.mobile-prev-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          if (!showcaseGrid) return;
+          showcaseGrid.classList.toggle('mobile-mode-phone', tab.dataset.view === 'phone');
+          showcaseGrid.classList.toggle('mobile-mode-shelf', tab.dataset.view === 'shelf');
         });
       });
 
