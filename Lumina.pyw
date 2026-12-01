@@ -90,7 +90,7 @@ def main():
 
     MAIN_WINDOW = webview.create_window(
         title="Lumina EPUB Reader",
-        url=f"http://127.0.0.1:{port}/index.html",
+        url=f"http://127.0.0.1:{port}/reader.html",
         width=1280,
         height=840,
         min_size=(740, 520),
