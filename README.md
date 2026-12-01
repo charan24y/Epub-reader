@@ -18,7 +18,7 @@
 git clone https://github.com/charan24y/Epub-reader.git
 cd Epub-reader
 pip install -r requirements.txt
-python app.py
+python Lumina.pyw
 ```
 
 - **Windows 1-Click Launcher:** Double-click **`Lumina.pyw`** (opens the native desktop window with zero console box).
@@ -59,13 +59,15 @@ python app.py
 ## 📁 Clean Project Structure
 
 ```text
-├── app.py              # Native desktop window launcher
+├── Lumina.pyw          # 1-click native desktop launcher
 ├── requirements.txt    # Python dependency (pywebview)
 ├── index.html          # Bookshelf Home + Reader UI
+├── website.html        # Official landing & APK download page
 ├── style.css           # 5 themes, 3D bookshelf & layout styles
 ├── app.js              # EPUB parser, IndexedDB library & TTS
 ├── sample-book.epub    # Built-in starter EPUB
-├── manifest.json       # PWA manifest (for web / GitHub Pages)
+├── vercel.json         # Static deployment config for Vercel
+├── manifest.json       # PWA manifest (for mobile/web install)
 ├── sw.js               # Service Worker (offline web cache)
 ├── lib/                # Bundled epub.min.js & jszip.min.js
 └── icons/              # App icons (.ico, .png)

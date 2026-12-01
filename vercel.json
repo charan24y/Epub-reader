@@ -1,4 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo skip",
+  "buildCommand": "mkdir -p vercel-dist && cp index.html website.html style.css app.js manifest.json sw.js sample-book.epub vercel-dist/ && cp -r lib icons vercel-dist/",
+  "outputDirectory": "vercel-dist",
   "cleanUrls": true,
   "headers": [
     {
