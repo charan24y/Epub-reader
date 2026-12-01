@@ -9,6 +9,8 @@
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <style>
+    @font-face { font-family: 'Literata'; src: url('fonts/literata.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+    @font-face { font-family: 'OpenDyslexic'; src: url('fonts/opendyslexic.woff2') format('woff2'); font-weight: 400; font-display: swap; }
     :root {
       --bg: #040711;
       --bg-2: #080d1d;
@@ -1103,7 +1105,7 @@
       <a href="#top" class="brand">
         <img src="icons/icon-192.png" alt="Lumina">
         <span>Lumina</span>
-        <span class="brand-tag">v1.1.0</span>
+        <span class="brand-tag">v1.2.0</span>
       </a>
       <div class="nav-links">
         <a href="#preview" class="nav-item hide-sm">Preview</a>
@@ -1127,7 +1129,7 @@
 
     <h1>Your Personal Library, <em>Unbound.</em></h1>
     <p class="hero-sub">
-      Lumina runs exclusively on your device — never inside a cluttered browser tab. Download once to unlock a 3D hardcover bookshelf, five eye-care themes, ultra-spacious mobile typography, and hands-free narration.
+      Zero ads, zero login walls, &lt;300ms boot. Download once to unlock bundled <strong>Literata &amp; OpenDyslexic</strong> typography, true OLED black mode, spoiler-free AI story &amp; character recaps, and Notion/Markdown export.
     </p>
 
     <div class="hero-actions">
@@ -1146,10 +1148,10 @@
     </div>
 
     <div class="hero-meta">
-      <span>&bull; v1.1.0 Pro Release (~4.3 MB APK)</span>
-      <span>&bull; Full-Book Search &amp; Highlighter</span>
-      <span>&bull; 100% Local &amp; Private</span>
-      <span>&bull; Zero Ads / Zero Paywalls</span>
+      <span>&bull; v1.2.0 Release (~4.6 MB APK)</span>
+      <span>&bull; Bundled Literata &amp; OpenDyslexic</span>
+      <span>&bull; Spoiler-Free Character &amp; Story Recap</span>
+      <span>&bull; Offline Sync &amp; Notion Export</span>
     </div>
 
     <!-- Interactive Theme Preview Showcase (Visual Demo Only) -->
@@ -1158,9 +1160,13 @@
       <div class="showcase-toolbar">
         <div class="window-dots">
           <span></span><span></span><span></span>
-          <span class="window-label">Inside v1.1 — Try Themes &amp; Night Warmth</span>
+          <span class="window-label">Inside v1.2 — Themes, Warmth &amp; Fonts</span>
         </div>
         <div class="preview-controls">
+          <div class="theme-pills" role="group" aria-label="Preview reader font">
+            <button type="button" class="theme-btn font-prev active" data-font="'Literata', Georgia, serif">Literata</button>
+            <button type="button" class="theme-btn font-prev" data-font="'OpenDyslexic', Verdana, sans-serif">OpenDyslexic</button>
+          </div>
           <label class="warmth-pill" title="Preview Blue-Light Comfort Filter">
             <span>Warmth</span>
             <input type="range" id="previewWarmth" min="0" max="42" value="0" aria-label="Preview warmth level">
@@ -1251,35 +1257,35 @@
         <thead>
           <tr>
             <th>Capability</th>
-            <th class="lumina-col">Lumina Reader v1.1</th>
+            <th class="lumina-col">Lumina Reader v1.2</th>
             <th>WPS Office</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>3D Hardcover Bookshelf &amp; Streaks</strong></td>
-            <td class="lumina-col"><span class="badge-yes">Yes</span> — Covers, daily stats &amp; Hero resume</td>
-            <td class="badge-no">Generic office file list</td>
+            <td><strong>Boot Speed &amp; Zero Bloat</strong></td>
+            <td class="lumina-col"><span class="badge-yes">&lt;300ms</span> — Cached index, zero ads or cloud popups</td>
+            <td class="badge-no">Seconds to boot + VIP upsells</td>
           </tr>
           <tr>
-            <td><strong>4-Color Highlighter &amp; Markdown Export</strong></td>
-            <td class="lumina-col"><span class="badge-yes">100% Free</span> — Unlimited notes &amp; <code>.md</code> export</td>
-            <td class="badge-no">Paywalled behind VIP / PDF Pro</td>
+            <td><strong>Editorial Typography &amp; True OLED</strong></td>
+            <td class="lumina-col"><span class="badge-yes">Bundled Offline</span> — Literata, OpenDyslexic &amp; #000 OLED</td>
+            <td class="badge-no">Broken EPUB margins &amp; dark mode</td>
           </tr>
           <tr>
-            <td><strong>Full-Book Instant Chapter Search</strong></td>
-            <td class="lumina-col"><span class="badge-yes">Yes</span> — Searches 500+ chapters in &lt;1s</td>
-            <td class="badge-no">Single-doc / sluggish on EPUBs</td>
+            <td><strong>Spoiler-Free AI Recap &amp; Character Lookup</strong></td>
+            <td class="lumina-col"><span class="badge-yes">Yes</span> — Catch-up beats, "Who?", inline explain</td>
+            <td class="badge-no">None (generic PDF/doc tools)</td>
           </tr>
           <tr>
-            <td><strong>Mid-Chapter Paragraph Memory &amp; Warmth Filter</strong></td>
-            <td class="lumina-col"><span class="badge-yes">Yes</span> — Exact scroll restore + Night Warmth</td>
-            <td class="badge-no">Basic fixed document zoom</td>
+            <td><strong>4-Color Highlights &amp; Notion/MD Export</strong></td>
+            <td class="lumina-col"><span class="badge-yes">100% Free</span> — Notion copy, <code>.md</code> export &amp; sync file</td>
+            <td class="badge-no">Paywalled behind PDF Pro</td>
           </tr>
           <tr>
-            <td><strong>Ads, Logins &amp; Install Size</strong></td>
-            <td class="lumina-col"><span class="badge-yes">~4.3 MB</span> — Zero ads, zero accounts</td>
-            <td class="badge-no">Large suite with ads &amp; cloud prompts</td>
+            <td><strong>Full-Book Search &amp; Scroll Memory</strong></td>
+            <td class="lumina-col"><span class="badge-yes">Yes</span> — Instant 500+ ch. search &amp; exact scroll restore</td>
+            <td class="badge-no">Sluggish on long EPUB novels</td>
           </tr>
         </tbody>
       </table>
@@ -1301,8 +1307,8 @@
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
           </div>
           <div class="specs-row">
-            <span class="spec-pill green">v1.1.0 APK</span>
-            <span class="spec-pill">~4.3 MB</span>
+            <span class="spec-pill green">v1.2.0 APK</span>
+            <span class="spec-pill">~4.6 MB</span>
             <span class="spec-pill">Android 7+</span>
           </div>
         </div>
@@ -1371,24 +1377,24 @@
 
     <div class="bento">
       <div class="bento-card wide spotlight reveal">
-        <div class="bento-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
-        <h3>4-Color Highlighter, Study Notes &amp; Full-Book Search</h3>
-        <p>Select any quote to highlight in Gold, Sky, Emerald, or Rose, attach personal study notes, export everything as clean Markdown (<code>.md</code>), or search across 500+ chapters in a split second.</p>
+        <div class="bento-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></div>
+        <h3>Spoiler-Free Story Recap &amp; "Who Is This Character?"</h3>
+        <p>Coming back after two weeks? Get an instant spoiler-free summary strictly up to your current chapter, tap any character name for their first appearance and recent scenes, or explain complex words inline — works 100% offline with optional Gemini boost.</p>
         <div class="stat-chip-row">
-          <span class="stat-chip">Markdown Export</span>
-          <span class="stat-chip">Full-Book Search</span>
-          <span class="stat-chip">Mid-Chapter Scroll Memory</span>
+          <span class="stat-chip">Zero Future Spoilers</span>
+          <span class="stat-chip">Offline First + Optional AI</span>
+          <span class="stat-chip">Inline Word Explain</span>
         </div>
       </div>
 
       <div class="bento-card wide spotlight reveal">
-        <div class="bento-icon" style="color:#fbbf24; background:rgba(251,191,36,0.12);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div>
-        <h3>Night Warmth Filter, Streaks &amp; 5 Eye-Care Themes</h3>
-        <p>Blend a gentle Night Warmth blue-light filter over Day, Sepia, Sage, Slate, or OLED Black. Track daily reading minutes and streaks alongside roomy mobile typography.</p>
+        <div class="bento-icon" style="color:#fbbf24; background:rgba(251,191,36,0.12);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+        <h3>Literata, OpenDyslexic &amp; True #000000 OLED</h3>
+        <p>No broken EPUB reflow or grey fake dark mode. Bundled offline fonts, adjustable side margins, Night Warmth blue-light slider, Notion/Markdown export, and 1-click `.lumina-sync.json` progress backup.</p>
         <div class="stat-chip-row">
-          <span class="stat-chip">Blue-Light Warmth Slider</span>
-          <span class="stat-chip">Daily Streaks</span>
-          <span class="stat-chip">OLED Pitch Black</span>
+          <span class="stat-chip">Bundled .woff2 Fonts</span>
+          <span class="stat-chip">Notion Ready Export</span>
+          <span class="stat-chip">Cross-Device Sync Bundle</span>
         </div>
       </div>
 
@@ -1435,14 +1441,14 @@
   </section>
 
   <footer>
-    <p>Lumina EPUB Reader &bull; Native Offline App &bull; <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener">GitHub Source</a> &bull; <a href="https://github.com/charan24y/Epub-reader/releases/latest" target="_blank" rel="noopener">Latest Releases (v1.1.0)</a></p>
+    <p>Lumina EPUB Reader &bull; Native Offline App &bull; <a href="https://github.com/charan24y/Epub-reader" target="_blank" rel="noopener">GitHub Source</a> &bull; <a href="https://github.com/charan24y/Epub-reader/releases/latest" target="_blank" rel="noopener">Latest Releases (v1.2.0)</a></p>
   </footer>
 
   <!-- Mobile Sticky Download Dock -->
   <div class="mobile-dock" aria-label="Quick Mobile Download">
     <div>
-      <div style="font-weight:800; font-size:0.86rem; color:#f8fafc;">Lumina v1.1.0</div>
-      <div style="font-size:0.72rem; color:#94a3b8;">Offline Android APK (~4.3 MB)</div>
+      <div style="font-weight:800; font-size:0.86rem; color:#f8fafc;">Lumina v1.2.0</div>
+      <div style="font-size:0.72rem; color:#94a3b8;">Offline Android APK (~4.6 MB)</div>
     </div>
     <a href="https://github.com/charan24y/Epub-reader/releases/latest/download/Lumina-Reader.apk" class="btn btn-apk btn-pill">Download APK</a>
   </div>
@@ -1471,16 +1477,26 @@
         document.getElementById('cardWindows').classList.add('featured-os');
       }
 
-      // Interactive Showcase Theme Switcher
+      // Interactive Showcase Theme & Font Switcher
       const shelf = document.getElementById('simShelf');
       const phone = document.getElementById('simPhone');
-      document.querySelectorAll('.theme-btn').forEach(btn => {
+      document.querySelectorAll('.theme-btn:not(.font-prev)').forEach(btn => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.theme-btn:not(.font-prev)').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           const theme = btn.dataset.theme;
           shelf.setAttribute('data-theme', theme);
           phone.setAttribute('data-theme', theme);
+        });
+      });
+
+      document.querySelectorAll('.theme-btn.font-prev').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.theme-btn.font-prev').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          phone.querySelectorAll('.phone-prose h4, .phone-prose p').forEach(el => {
+            el.style.fontFamily = btn.dataset.font;
+          });
         });
       });
 

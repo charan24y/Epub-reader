@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lumina-cache-v6';
+const CACHE_NAME = 'lumina-cache-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -7,6 +7,11 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './lib/jszip.min.js',
   './lib/epub.min.js',
+  './fonts/literata.woff2',
+  './fonts/literata-italic.woff2',
+  './fonts/literata-bold.woff2',
+  './fonts/opendyslexic.woff2',
+  './fonts/opendyslexic-bold.woff2',
   './sample-book.epub',
   './icons/icon-192.png',
   './icons/icon-512.png',

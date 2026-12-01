@@ -38,7 +38,7 @@ jobs:
           mkdir -p www
           cp reader.html www/index.html
           cp style.css app.js manifest.json sw.js sample-book.epub www/
-          cp -r lib icons www/
+          cp -r lib icons fonts www/
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Lumina Reader" "com.lumina.epubreader" --web-dir www

@@ -2,6 +2,42 @@
    Lumina EPUB Reader - Visually Astonishing Bookshelf & Editorial Reader
    ========================================================================== */
 
+@font-face {
+  font-family: 'Literata';
+  src: url('fonts/literata.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Literata';
+  src: url('fonts/literata-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Literata';
+  src: url('fonts/literata-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('fonts/opendyslexic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('fonts/opendyslexic-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --transition-speed: 0.24s;
   --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -103,12 +139,12 @@ body.theme-slate {
 
 body.theme-midnight {
   --bg-canvas: #000000;
-  --bg-primary: #070709;
-  --bg-header: rgba(5, 5, 7, 0.88);
-  --bg-secondary: #101014;
-  --bg-elevated: #16161b;
-  --bg-hero: rgba(20, 20, 26, 0.72);
-  --border-color: rgba(255, 255, 255, 0.1);
+  --bg-primary: #000000;
+  --bg-header: rgba(0, 0, 0, 0.92);
+  --bg-secondary: #0a0a0d;
+  --bg-elevated: #121217;
+  --bg-hero: rgba(16, 16, 22, 0.78);
+  --border-color: rgba(255, 255, 255, 0.12);
   --text-primary: #e4e4e7;
   --text-secondary: #a1a1aa;
   --text-muted: #52525b;
@@ -1817,6 +1853,66 @@ body.fullscreen-mode .viewer-stage { top: 0; bottom: 0; padding: 8px 20px; }
   outline: none;
 }
 .note-textarea:focus { border-color: var(--accent); }
+
+.pill-group-wrap { flex-wrap: wrap; }
+.pill-group-wrap .pill { flex: 1 1 auto; min-width: 72px; padding: 7px 8px; }
+
+.sel-act.sel-smart {
+  background: var(--accent-light);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ai-key-row {
+  display: flex;
+  gap: 8px;
+}
+.ai-key-row input {
+  flex: 1;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  outline: none;
+}
+.ai-key-row input:focus { border-color: var(--accent); }
+
+.insight-block {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.insight-block h4 {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.insight-block p, .insight-list li {
+  font-size: 0.87rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.insight-list { padding-left: 18px; display: grid; gap: 6px; }
+.cast-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cast-chip {
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-radius: 99px;
+  padding: 5px 11px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.cast-chip:hover { border-color: var(--accent); color: var(--accent); }
+.explain-phonetic { color: var(--accent); font-size: 0.85rem; margin-bottom: 6px; font-weight: 600; }
 
 /* Responsive Mobile Polish */
 @media (max-width: 768px) {

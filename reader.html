@@ -55,6 +55,11 @@
           <button type="button" class="theme-dot dot-midnight" data-theme="theme-midnight" title="Midnight" aria-label="Midnight theme"></button>
         </div>
 
+        <button type="button" class="icon-btn" id="btnSyncModal" title="Backup &amp; Cross-Device Sync" aria-label="Export or import reading progress">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+          <span class="btn-text">Sync</span>
+        </button>
+
         <button type="button" class="icon-btn mobile-pill-btn" id="btnMobileModal" title="Website, Mobile & APK" aria-label="Get Lumina on Mobile and Web">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
           <span class="btn-text">Mobile / APK</span>
@@ -88,8 +93,8 @@
           <strong class="stat-val" id="statNotesCount">0 saved</strong>
         </div>
         <div class="stat-pill-card">
-          <span class="stat-label">Library Engine</span>
-          <strong class="stat-val">100% Offline</strong>
+          <span class="stat-label">Book Load Speed</span>
+          <strong class="stat-val" id="statEngineSpeed">Zero Bloat</strong>
         </div>
       </section>
 
@@ -168,6 +173,11 @@
       </div>
 
       <div class="header-right">
+        <button type="button" class="icon-btn" id="btnStoryRecap" title="Spoiler-Free Story Recap &amp; Characters (C)" aria-label="Open spoiler-free story recap and characters">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"></path></svg>
+          <span class="btn-text">Recap</span>
+        </button>
+
         <button type="button" class="icon-btn" id="btnBookSearch" title="Find inside Book (/ or Ctrl+F)" aria-label="Search text inside book">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <span class="btn-text">Find</span>
@@ -221,6 +231,8 @@
       <button type="button" class="hl-dot hl-rose" data-color="rose" title="Highlight Rose" aria-label="Highlight Rose"></button>
       <span class="sel-sep" aria-hidden="true"></span>
       <button type="button" class="sel-act" id="btnSelNote" title="Add Note to Highlight">+ Note</button>
+      <button type="button" class="sel-act sel-smart" id="btnSelWho" title="Spoiler-free character recap">Who?</button>
+      <button type="button" class="sel-act sel-smart" id="btnSelExplain" title="Explain word or term">Explain</button>
       <button type="button" class="sel-act" id="btnSelCopy" title="Copy Text">Copy</button>
       <button type="button" class="sel-act" id="btnSelSpeak" title="Speak Selected Text">Speak</button>
     </div>
@@ -303,7 +315,10 @@
       <div id="tabPanelHighlights" style="display: none;">
         <div class="notes-header-bar">
           <h4>Highlights &amp; Notes</h4>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnExportNotes">Export .md</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyNotion" title="Copy Notion-ready Markdown">Notion</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportNotes">Export .md</button>
+          </div>
         </div>
         <ul class="highlights-list" id="highlightsList" role="list">
           <li class="empty-hint">Select any sentence while reading to highlight or save a note!</li>
@@ -357,11 +372,12 @@
       </div>
 
       <div class="setting-group">
-        <label>Typography</label>
-        <div class="pill-group" id="fontPills" role="radiogroup" aria-label="Font Family">
-          <button type="button" class="pill active" data-font="Georgia, 'Times New Roman', serif" role="radio" aria-checked="true">Serif</button>
+        <label>Editorial Font (Bundled Offline)</label>
+        <div class="pill-group pill-group-wrap" id="fontPills" role="radiogroup" aria-label="Font Family">
+          <button type="button" class="pill active" data-font="'Literata', Georgia, serif" role="radio" aria-checked="true">Literata</button>
+          <button type="button" class="pill" data-font="Georgia, 'Charter', 'Times New Roman', serif" role="radio" aria-checked="false">Serif</button>
           <button type="button" class="pill" data-font="'Segoe UI', system-ui, -apple-system, sans-serif" role="radio" aria-checked="false">Sans</button>
-          <button type="button" class="pill" data-font="Verdana, Tahoma, sans-serif" title="High legibility spacing for dyslexia/accessibility" role="radio" aria-checked="false">Accessible</button>
+          <button type="button" class="pill" data-font="'OpenDyslexic', Verdana, sans-serif" title="Dyslexia-friendly bundled font" role="radio" aria-checked="false">OpenDyslexic</button>
           <button type="button" class="pill" data-font="'Consolas', 'Courier New', monospace" role="radio" aria-checked="false">Mono</button>
         </div>
       </div>
@@ -406,10 +422,27 @@
       </div>
 
       <div class="setting-group">
+        <label>Side Padding / Margins</label>
+        <div class="pill-group" id="sideMarginPills" role="radiogroup" aria-label="Side Margin Padding">
+          <button type="button" class="pill" data-pad="20" role="radio" aria-checked="false">Compact</button>
+          <button type="button" class="pill active" data-pad="48" role="radio" aria-checked="true">Cozy</button>
+          <button type="button" class="pill" data-pad="76" role="radio" aria-checked="false">Book</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
         <label>Text Alignment</label>
         <div class="pill-group" id="alignPills" role="radiogroup" aria-label="Text Alignment">
           <button type="button" class="pill active" data-align="left" role="radio" aria-checked="true">Left (Easy)</button>
           <button type="button" class="pill" data-align="justify" role="radio" aria-checked="false">Justified</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <label for="geminiKeyInput">Optional AI Boost (Gemini Key)</label>
+        <div class="ai-key-row">
+          <input type="password" id="geminiKeyInput" placeholder="Optional API key (100% offline works without it)" aria-label="Optional Gemini API key">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveGeminiKey">Save</button>
         </div>
       </div>
 
@@ -436,6 +469,7 @@
           <tr><td>Back to Bookshelf</td><td><kbd>B</kbd></td></tr>
           <tr><td>Table of Contents &amp; Notes</td><td><kbd>T</kbd></td></tr>
           <tr><td>Search Inside Full Book</td><td><kbd>/</kbd> or <kbd>Ctrl+F</kbd></td></tr>
+          <tr><td>Spoiler-Free Story Recap</td><td><kbd>C</kbd></td></tr>
           <tr><td>Appearance Settings</td><td><kbd>S</kbd></td></tr>
           <tr><td>Focus Fullscreen</td><td><kbd>F</kbd></td></tr>
           <tr><td>Read Aloud (TTS)</td><td><kbd>R</kbd></td></tr>
@@ -478,6 +512,47 @@
         <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:12px;">
           <button type="button" class="btn btn-secondary btn-sm" id="btnCancelNote">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnSaveNote">Save Highlight &amp; Note</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Reader Intelligence Modal (Spoiler-Free Recap, Character Lookup, Explain Term) -->
+  <div class="modal" id="smartInsightModal" role="dialog" aria-modal="true" aria-labelledby="smartInsightTitle" aria-hidden="true">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <h3 id="smartInsightTitle">Spoiler-Free Recap</h3>
+          <span class="val-badge" id="smartInsightBadge">Zero Spoilers</span>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseSmartInsight" aria-label="Close Smart Recap">&times;</button>
+      </div>
+      <div class="modal-body" id="smartInsightBody"></div>
+    </div>
+  </div>
+
+  <!-- Frictionless Sync & Export Modal -->
+  <div class="modal" id="syncModal" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle" aria-hidden="true">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="syncModalTitle">Frictionless Offline Sync</h3>
+        <button type="button" class="close-btn" id="btnCloseSyncModal" aria-label="Close Sync Modal">&times;</button>
+      </div>
+      <div class="modal-body mobile-modal-body">
+        <div class="mobile-option-card">
+          <div>
+            <h4>Export Progress &amp; Notes Bundle</h4>
+            <p>Saves all book positions, exact scroll offsets, bookmarks, highlights, notes, and streaks into one tiny JSON file.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnExportSync">Export Sync</button>
+        </div>
+        <div class="mobile-option-card">
+          <div>
+            <h4>Restore Sync Bundle on This Device</h4>
+            <p>Import a <code>.lumina-sync.json</code> file from your phone or PC — zero cloud accounts or subscriptions.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnImportSync">Import Sync</button>
+          <input type="file" id="syncImportInput" accept=".json" style="display:none;">
         </div>
       </div>
     </div>

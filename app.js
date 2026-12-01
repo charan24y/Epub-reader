@@ -96,7 +96,7 @@ const THEMES = {
   "theme-sepia": { bg: "#f8f1e3", text: "#3b2d1f", accent: "#b45309", muted: "#6b5540", border: "#dccbb0", card: "#efe4ce" },
   "theme-sage":  { bg: "#edf3ed", text: "#1b2e1e", accent: "#15803d", muted: "#435c47", border: "#c8d7c8", card: "#e2ebe2" },
   "theme-slate": { bg: "#1e293b", text: "#f1f5f9", accent: "#38bdf8", muted: "#94a3b8", border: "#334155", card: "#162032" },
-  "theme-midnight": { bg: "#070709", text: "#e4e4e7", accent: "#60a5fa", muted: "#a1a1aa", border: "#27272a", card: "#101014" }
+  "theme-midnight": { bg: "#000000", text: "#e4e4e7", accent: "#60a5fa", muted: "#a1a1aa", border: "#1f1f25", card: "#0a0a0d" }
 };
 
 const COVER_GRADIENTS = [
@@ -110,11 +110,12 @@ const COVER_GRADIENTS = [
 
 const defaultSettings = {
   theme: "theme-slate",
-  font: "Georgia, 'Times New Roman', serif",
+  font: "'Literata', Georgia, serif",
   fontSize: 19,
   lineSpacing: 1.8,
   paraSpacing: "1.45em",
   contentWidth: "820px",
+  sidePadding: 48,
   textAlign: "left",
   warmth: 0
 };
@@ -135,6 +136,7 @@ let fallbackZip = null;
 let fallbackChapters = [];
 let fallbackTitlesMap = {};
 let fallbackMediaCache = {};
+let fallbackChapterCache = {};
 let fallbackCurrentChapterIndex = 0;
 
 // Text-to-Speech State
@@ -151,6 +153,9 @@ let pendingSelectionText = "";
 let pendingSearchJumpQuery = "";
 let pendingRestoreScrollRatio = 0;
 let scrollSaveTimer = null;
+const parsedBookCache = new Map();
+const plainTextCache = new Map();
+let lastBookLoadMs = null;
 
 // ==========================================
 // 3. UI References
@@ -579,6 +584,12 @@ function applyVisualSettings() {
     btn.setAttribute("aria-checked", active ? "true" : "false");
   });
 
+  document.querySelectorAll("#sideMarginPills .pill").forEach((btn) => {
+    const active = parseInt(btn.dataset.pad, 10) === (currentSettings.sidePadding || 48);
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
+  });
+
   if (activeView === "reader") {
     if (isFallbackMode) {
       renderFallbackCurrentChapter();
@@ -828,98 +839,108 @@ async function openBookFromRecord(record) {
 }
 
 async function openBookWithDirectZipExtractor(record, silentOnFail = false) {
+  const tStart = performance.now();
   try {
-    showLoadingBookState(record.title || "Opening Book...");
     viewerEl.innerHTML = "";
 
-    const zip = await JSZip.loadAsync(record.fileData.slice(0));
-    fallbackMediaCache = {};
-    fallbackTitlesMap = {};
+    let cached = parsedBookCache.get(record.id);
+    let zip, chapterFiles, titlesMap;
 
-    let opfPath = null;
-    let spineChapters = [];
-    let navHref = null;
-    try {
-      const containerFile = zip.file("META-INF/container.xml");
-      if (containerFile) {
-        const containerXml = await containerFile.async("string");
-        const m = containerXml.match(/full-path=["']([^"']+)["']/i);
-        if (m) opfPath = m[1];
-      }
-      if (!opfPath) {
-        opfPath = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".opf"));
-      }
-      if (opfPath && zip.file(opfPath)) {
-        const opfText = await zip.file(opfPath).async("string");
-        const doc = new DOMParser().parseFromString(opfText, "application/xml");
+    if (cached) {
+      ({ zip, chapterFiles, titlesMap } = cached);
+    } else {
+      showLoadingBookState(record.title || "Opening Book...");
+      zip = await JSZip.loadAsync(record.fileData);
+      titlesMap = {};
 
-        const manifest = {};
-        doc.querySelectorAll("manifest > item, item").forEach((it) => {
-          const id = it.getAttribute("id");
-          const href = it.getAttribute("href");
-          const mt = it.getAttribute("media-type") || "";
-          const props = it.getAttribute("properties") || "";
-          if (id && href) manifest[id] = { href, mediaType: mt };
-          if (props.split(/\s+/).includes("nav") && href) {
-            navHref = resolveZipPath(opfPath, href);
-          }
-        });
+      let opfPath = null;
+      let spineChapters = [];
+      let navHref = null;
+      try {
+        const containerFile = zip.file("META-INF/container.xml");
+        if (containerFile) {
+          const containerXml = await containerFile.async("string");
+          const m = containerXml.match(/full-path=["']([^"']+)["']/i);
+          if (m) opfPath = m[1];
+        }
+        if (!opfPath) {
+          opfPath = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".opf"));
+        }
+        if (opfPath && zip.file(opfPath)) {
+          const opfText = await zip.file(opfPath).async("string");
+          const doc = new DOMParser().parseFromString(opfText, "application/xml");
 
-        doc.querySelectorAll("spine > itemref, itemref").forEach((ref) => {
-          const idref = ref.getAttribute("idref");
-          if (idref && manifest[idref]) {
-            const fullHref = resolveZipPath(opfPath, manifest[idref].href);
-            if (zip.file(fullHref)) {
-              spineChapters.push(fullHref);
+          const manifest = {};
+          doc.querySelectorAll("manifest > item, item").forEach((it) => {
+            const id = it.getAttribute("id");
+            const href = it.getAttribute("href");
+            const mt = it.getAttribute("media-type") || "";
+            const props = it.getAttribute("properties") || "";
+            if (id && href) manifest[id] = { href, mediaType: mt };
+            if (props.split(/\s+/).includes("nav") && href) {
+              navHref = resolveZipPath(opfPath, href);
             }
+          });
+
+          doc.querySelectorAll("spine > itemref, itemref").forEach((ref) => {
+            const idref = ref.getAttribute("idref");
+            if (idref && manifest[idref]) {
+              const fullHref = resolveZipPath(opfPath, manifest[idref].href);
+              if (zip.file(fullHref)) {
+                spineChapters.push(fullHref);
+              }
+            }
+          });
+        }
+      } catch (_) {}
+
+      try {
+        const navKey = navHref || Object.keys(zip.files).find((k) => /(^|\/)nav\.x?html$/i.test(k));
+        if (navKey && zip.file(navKey)) {
+          const navText = await zip.file(navKey).async("string");
+          const navDoc = new DOMParser().parseFromString(navText, "text/html");
+          navDoc.querySelectorAll("nav a[href]").forEach((a) => {
+            const title = a.textContent.trim();
+            const src = a.getAttribute("href").split("#")[0].split("/").pop();
+            if (title && src && !titlesMap[src]) titlesMap[src] = title;
+          });
+        }
+      } catch (_) {}
+
+      try {
+        const ncxKey = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".ncx"));
+        if (ncxKey && zip.file(ncxKey)) {
+          const ncxText = await zip.file(ncxKey).async("string");
+          const navRegex = /<navPoint[^>]*>[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\s+src=["']([^"']+)["']/gi;
+          let m;
+          while ((m = navRegex.exec(ncxText)) !== null) {
+            const title = m[1].replace(/<[^>]+>/g, "").trim();
+            const src = m[2].split("#")[0].split("/").pop();
+            if (title && src) titlesMap[src] = title;
+          }
+        }
+      } catch (_) {}
+
+      chapterFiles = spineChapters;
+      if (chapterFiles.length === 0) {
+        zip.forEach((path, file) => {
+          if (!file.dir && /\.(x?html?)$/i.test(path) && !path.includes("META-INF") && !path.includes("toc.") && !path.includes("nav.")) {
+            chapterFiles.push(path);
           }
         });
+        chapterFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
       }
-    } catch (_) {}
 
-    // Extract chapter titles from EPUB 3 nav.xhtml if present
-    try {
-      const navKey = navHref || Object.keys(zip.files).find((k) => /(^|\/)nav\.x?html$/i.test(k));
-      if (navKey && zip.file(navKey)) {
-        const navText = await zip.file(navKey).async("string");
-        const navDoc = new DOMParser().parseFromString(navText, "text/html");
-        navDoc.querySelectorAll("nav a[href]").forEach((a) => {
-          const title = a.textContent.trim();
-          const src = a.getAttribute("href").split("#")[0].split("/").pop();
-          if (title && src && !fallbackTitlesMap[src]) fallbackTitlesMap[src] = title;
-        });
+      if (chapterFiles.length === 0) {
+        throw new Error("No readable chapters found.");
       }
-    } catch (_) {}
-
-    // Extract chapter titles from EPUB 2 toc.ncx if present
-    try {
-      const ncxKey = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".ncx"));
-      if (ncxKey && zip.file(ncxKey)) {
-        const ncxText = await zip.file(ncxKey).async("string");
-        const navRegex = /<navPoint[^>]*>[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\s+src=["']([^"']+)["']/gi;
-        let m;
-        while ((m = navRegex.exec(ncxText)) !== null) {
-          const title = m[1].replace(/<[^>]+>/g, "").trim();
-          const src = m[2].split("#")[0].split("/").pop();
-          if (title && src) fallbackTitlesMap[src] = title;
-        }
-      }
-    } catch (_) {}
-
-    let chapterFiles = spineChapters;
-    if (chapterFiles.length === 0) {
-      zip.forEach((path, file) => {
-        if (!file.dir && /\.(x?html?)$/i.test(path) && !path.includes("META-INF") && !path.includes("toc.") && !path.includes("nav.")) {
-          chapterFiles.push(path);
-        }
-      });
-      chapterFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+      cached = { zip, chapterFiles, titlesMap, mediaCache: {}, chapterCache: {} };
+      parsedBookCache.set(record.id, cached);
     }
 
-    if (chapterFiles.length === 0) {
-      throw new Error("No readable chapters found.");
-    }
-
+    fallbackMediaCache = cached.mediaCache;
+    fallbackChapterCache = cached.chapterCache;
+    fallbackTitlesMap = titlesMap;
     isFallbackMode = true;
     fallbackZip = zip;
     fallbackChapters = chapterFiles;
@@ -944,6 +965,7 @@ async function openBookWithDirectZipExtractor(record, silentOnFail = false) {
     await loadFallbackChapter(fallbackCurrentChapterIndex);
     renderBookmarksList();
 
+    lastBookLoadMs = Math.max(1, Math.round(performance.now() - tStart));
     currentBookTitle.textContent = record.title || "Untitled Book";
     document.title = `${record.title || "Reading"} - Lumina Reader`;
 
@@ -1021,34 +1043,38 @@ async function loadFallbackChapter(index, preserveScroll = false) {
   fallbackCurrentChapterIndex = index;
 
   const chPath = fallbackChapters[index];
-  const file = fallbackZip.file(chPath);
-  if (!file) return;
+  let content = fallbackChapterCache[chPath];
+  if (!content) {
+    const file = fallbackZip.file(chPath);
+    if (!file) return;
 
-  let content = await file.async("string");
+    content = await file.async("string");
 
-  const attrRegex = /(src|xlink:href|href)=["']([^"']+\.(?:png|jpe?g|gif|webp|svg|bmp)(?:\?[^"']*)?)["']/gi;
-  const matches = [...content.matchAll(attrRegex)];
-  for (const m of matches) {
-    const attrName = m[1];
-    const rawSrc = m[2];
-    if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("http")) {
-      const dataUrl = await getZipMediaDataUrl(chPath, rawSrc);
-      if (dataUrl) {
-        content = content.replaceAll(m[0], `${attrName}="${dataUrl}"`);
+    const attrRegex = /(src|xlink:href|href)=["']([^"']+\.(?:png|jpe?g|gif|webp|svg|bmp)(?:\?[^"']*)?)["']/gi;
+    const matches = [...content.matchAll(attrRegex)];
+    for (const m of matches) {
+      const attrName = m[1];
+      const rawSrc = m[2];
+      if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("http")) {
+        const dataUrl = await getZipMediaDataUrl(chPath, rawSrc);
+        if (dataUrl) {
+          content = content.replaceAll(m[0], `${attrName}="${dataUrl}"`);
+        }
       }
     }
-  }
 
-  const cssUrlRegex = /url\(["']?([^"')]+\.(?:png|jpe?g|gif|webp|svg|bmp))["']?\)/gi;
-  const cssMatches = [...content.matchAll(cssUrlRegex)];
-  for (const m of cssMatches) {
-    const rawSrc = m[1];
-    if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("http")) {
-      const dataUrl = await getZipMediaDataUrl(chPath, rawSrc);
-      if (dataUrl) {
-        content = content.replaceAll(m[0], `url("${dataUrl}")`);
+    const cssUrlRegex = /url\(["']?([^"')]+\.(?:png|jpe?g|gif|webp|svg|bmp))["']?\)/gi;
+    const cssMatches = [...content.matchAll(cssUrlRegex)];
+    for (const m of cssMatches) {
+      const rawSrc = m[1];
+      if (!rawSrc.startsWith("data:") && !rawSrc.startsWith("http")) {
+        const dataUrl = await getZipMediaDataUrl(chPath, rawSrc);
+        if (dataUrl) {
+          content = content.replaceAll(m[0], `url("${dataUrl}")`);
+        }
       }
     }
+    fallbackChapterCache[chPath] = content;
   }
 
   const palette = THEMES[currentSettings.theme] || THEMES["theme-slate"];
@@ -1058,9 +1084,17 @@ async function loadFallbackChapter(index, preserveScroll = false) {
   const nextTitle = hasNext ? escapeHtml(getFallbackChapterLabel(fallbackChapters[index + 1])) : "";
 
   const paraGap = currentSettings.paraSpacing || "1.45em";
+  const sidePad = currentSettings.sidePadding || 48;
+  const mobileSidePad = Math.max(16, Math.round(sidePad * 0.45));
+  const fUrl = (f) => new URL(`fonts/${f}`, location.href).href;
   const styleTag = `
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
+      @font-face { font-family: 'Literata'; src: url('${fUrl("literata.woff2")}') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+      @font-face { font-family: 'Literata'; src: url('${fUrl("literata-italic.woff2")}') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+      @font-face { font-family: 'Literata'; src: url('${fUrl("literata-bold.woff2")}') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+      @font-face { font-family: 'OpenDyslexic'; src: url('${fUrl("opendyslexic.woff2")}') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+      @font-face { font-family: 'OpenDyslexic'; src: url('${fUrl("opendyslexic-bold.woff2")}') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
       html {
         scroll-behavior: smooth;
         -webkit-text-size-adjust: 100%;
@@ -1075,7 +1109,7 @@ async function loadFallbackChapter(index, preserveScroll = false) {
         text-align: ${currentSettings.textAlign} !important;
         letter-spacing: 0.01em !important;
         word-spacing: 0.025em !important;
-        padding: 40px 56px 56px !important;
+        padding: 40px ${sidePad}px 56px !important;
         margin: 0 auto !important;
         max-width: ${currentSettings.contentWidth} !important;
         box-sizing: border-box !important;
@@ -1117,7 +1151,7 @@ async function loadFallbackChapter(index, preserveScroll = false) {
       }
       @media (max-width: 768px) {
         html, body {
-          padding: 24px 22px 84px !important;
+          padding: 24px ${mobileSidePad}px 84px !important;
           max-width: 100% !important;
           letter-spacing: 0.014em !important;
           word-spacing: 0.035em !important;
@@ -1572,7 +1606,14 @@ function handleKeyboardNav(e) {
         hideSelectionMenu();
       } else if (tocDrawer.classList.contains("open") || settingsDrawer.classList.contains("open")) {
         closeAllDrawers();
-      } else if ((bookSearchModal && bookSearchModal.classList.contains("open")) || (notePromptModal && notePromptModal.classList.contains("open")) || shortcutsModal.classList.contains("open") || mobileModal.classList.contains("open")) {
+      } else if (
+        (bookSearchModal && bookSearchModal.classList.contains("open")) ||
+        (notePromptModal && notePromptModal.classList.contains("open")) ||
+        (document.getElementById("smartInsightModal") && document.getElementById("smartInsightModal").classList.contains("open")) ||
+        (document.getElementById("syncModal") && document.getElementById("syncModal").classList.contains("open")) ||
+        shortcutsModal.classList.contains("open") ||
+        mobileModal.classList.contains("open")
+      ) {
         closeAllModals();
       } else if (document.body.classList.contains("fullscreen-mode")) {
         toggleFullscreen();
@@ -1580,6 +1621,10 @@ function handleKeyboardNav(e) {
       break;
     case "/":
       if (activeView === "reader") openBookSearchModal();
+      break;
+    case "c":
+    case "C":
+      if (activeView === "reader") openStoryRecap();
       break;
   }
 }
@@ -2096,6 +2141,16 @@ function closeAllModals() {
     notePromptModal.classList.remove("open");
     notePromptModal.setAttribute("aria-hidden", "true");
   }
+  const smartModal = document.getElementById("smartInsightModal");
+  if (smartModal) {
+    smartModal.classList.remove("open");
+    smartModal.setAttribute("aria-hidden", "true");
+  }
+  const syncModal = document.getElementById("syncModal");
+  if (syncModal) {
+    syncModal.classList.remove("open");
+    syncModal.setAttribute("aria-hidden", "true");
+  }
   backdrop.classList.remove("active");
   if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
     lastFocusedBeforeModal.focus();
@@ -2233,6 +2288,72 @@ function setupProFeatureListeners() {
   }
 
   if (btnExportNotes) btnExportNotes.onclick = exportHighlightsMarkdown;
+  const btnCopyNotion = document.getElementById("btnCopyNotion");
+  if (btnCopyNotion) btnCopyNotion.onclick = copyNotesForNotion;
+
+  // Side Margins Padding
+  document.querySelectorAll("#sideMarginPills .pill").forEach((btn) => {
+    btn.onclick = () => {
+      currentSettings.sidePadding = parseInt(btn.dataset.pad, 10) || 48;
+      applyVisualSettings();
+      saveUserSettings();
+    };
+  });
+
+  // Smart Reader Intelligence (Recap, Character Lookup, Explain Term)
+  const btnStoryRecap = document.getElementById("btnStoryRecap");
+  if (btnStoryRecap) btnStoryRecap.onclick = openStoryRecap;
+  const btnCloseSmartInsight = document.getElementById("btnCloseSmartInsight");
+  if (btnCloseSmartInsight) btnCloseSmartInsight.onclick = closeAllModals;
+  const btnSelWho = document.getElementById("btnSelWho");
+  if (btnSelWho) {
+    btnSelWho.onclick = () => {
+      const q = pendingSelectionText;
+      hideSelectionMenu();
+      if (q) openCharacterLookup(q);
+    };
+  }
+  const btnSelExplain = document.getElementById("btnSelExplain");
+  if (btnSelExplain) {
+    btnSelExplain.onclick = () => {
+      const q = pendingSelectionText;
+      hideSelectionMenu();
+      if (q) openTermExplain(q);
+    };
+  }
+
+  // Cross-Device Offline Sync Bundle
+  const btnSyncModal = document.getElementById("btnSyncModal");
+  const syncModal = document.getElementById("syncModal");
+  const btnCloseSyncModal = document.getElementById("btnCloseSyncModal");
+  const btnExportSync = document.getElementById("btnExportSync");
+  const btnImportSync = document.getElementById("btnImportSync");
+  const syncImportInput = document.getElementById("syncImportInput");
+  if (btnSyncModal && syncModal) btnSyncModal.onclick = () => openModal(syncModal);
+  if (btnCloseSyncModal) btnCloseSyncModal.onclick = closeAllModals;
+  if (btnExportSync) btnExportSync.onclick = exportSyncBundle;
+  if (btnImportSync && syncImportInput) btnImportSync.onclick = () => syncImportInput.click();
+  if (syncImportInput) {
+    syncImportInput.onchange = (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importSyncBundle(e.target.files[0]);
+        syncImportInput.value = "";
+      }
+    };
+  }
+
+  // Optional Gemini Key (strictly optional, reader is 100% offline-first)
+  const geminiKeyInput = document.getElementById("geminiKeyInput");
+  const btnSaveGeminiKey = document.getElementById("btnSaveGeminiKey");
+  if (geminiKeyInput) geminiKeyInput.value = localStorage.getItem("lumina_gemini_key") || "";
+  if (btnSaveGeminiKey && geminiKeyInput) {
+    btnSaveGeminiKey.onclick = () => {
+      const val = geminiKeyInput.value.trim();
+      if (val) localStorage.setItem("lumina_gemini_key", val);
+      else localStorage.removeItem("lumina_gemini_key");
+      showToast(val ? "Optional AI key saved locally" : "Optional AI key cleared");
+    };
+  }
 
   // Full-Book Search Modal
   if (btnCloseBookSearch) btnCloseBookSearch.onclick = closeAllModals;
@@ -2380,21 +2501,32 @@ function renderHighlightsList() {
   });
 }
 
-async function exportHighlightsMarkdown() {
+function buildHighlightsMarkdown(notionReady = false) {
   const list = getHighlights();
-  if (list.length === 0) {
+  if (list.length === 0) return null;
+  const bookTitle = (currentBookMeta && currentBookMeta.title) || "Lumina Book";
+  const author = (currentBookMeta && currentBookMeta.author) || "";
+  const lines = [
+    `# ${bookTitle}${author ? ` — ${author}` : ""}`,
+    notionReady ? `> Exported from Lumina Reader (${list.length} highlights)` : `*${list.length} highlights exported from Lumina Reader*`,
+    ""
+  ];
+  list.forEach((h, i) => {
+    lines.push(notionReady ? `### ${h.chapterTitle || "Passage"}` : `## ${i + 1}. ${h.chapterTitle || "Passage"}`);
+    lines.push(`> ${h.text}`);
+    if (h.note) lines.push(`- **Note:** ${h.note}`);
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+async function exportHighlightsMarkdown() {
+  const md = buildHighlightsMarkdown(false);
+  if (!md) {
     showToast("Save a highlight or note first to export!");
     return;
   }
   const bookTitle = (currentBookMeta && currentBookMeta.title) || "Lumina Book";
-  const lines = [`# ${bookTitle} — Reading Notes & Highlights`, ""];
-  list.forEach((h, i) => {
-    lines.push(`## ${i + 1}. ${h.chapterTitle || "Passage"}`);
-    lines.push(`> ${h.text}`);
-    if (h.note) lines.push(`**Note:** ${h.note}`);
-    lines.push("");
-  });
-  const md = lines.join("\n");
   try {
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -2407,13 +2539,38 @@ async function exportHighlightsMarkdown() {
     URL.revokeObjectURL(url);
     showToast("Exported Markdown notes!");
   } catch (_) {
-    try {
-      await navigator.clipboard.writeText(md);
-      showToast("Notes copied as Markdown!");
-    } catch (__) {
-      showToast("Export unavailable here");
-    }
+    await copyNotesForNotion();
   }
+}
+
+async function copyNotesForNotion() {
+  const md = buildHighlightsMarkdown(true);
+  if (!md) {
+    showToast("Save a highlight or note first to copy!");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(md);
+    showToast("Copied Notion-ready notes to clipboard!");
+  } catch (_) {
+    showToast("Copy unavailable in this view");
+  }
+}
+
+async function getChapterPlainText(chapterIdx) {
+  if (!fallbackZip || !fallbackChapters[chapterIdx]) return "";
+  const bookKey = `${currentBookId || "book"}_${chapterIdx}`;
+  if (plainTextCache.has(bookKey)) return plainTextCache.get(bookKey);
+  const file = fallbackZip.file(fallbackChapters[chapterIdx]);
+  if (!file) return "";
+  const html = await file.async("string");
+  const plain = html
+    .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  plainTextCache.set(bookKey, plain);
+  return plain;
 }
 
 function openBookSearchModal() {
@@ -2443,10 +2600,8 @@ async function runFullBookSearch() {
   const hits = [];
 
   for (let i = 0; i < fallbackChapters.length; i++) {
-    const file = fallbackZip.file(fallbackChapters[i]);
-    if (!file) continue;
-    const html = await file.async("string");
-    const plain = html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const plain = await getChapterPlainText(i);
+    if (!plain) continue;
     const idx = plain.toLowerCase().indexOf(qLower);
     if (idx !== -1) {
       const start = Math.max(0, idx - 48);
@@ -2527,5 +2682,310 @@ function renderSanctuaryStats() {
       }
     }
     notesEl.textContent = `${totalHl} saved`;
+    const speedEl = document.getElementById("statEngineSpeed");
+    if (speedEl && lastBookLoadMs !== null) {
+      speedEl.textContent = `${lastBookLoadMs} ms load`;
+    }
   } catch (_) {}
+}
+
+// ==========================================
+// 15. Smart Spoiler-Free AI & Reader Intelligence + Cross-Device Sync
+// ==========================================
+
+const COMMON_CAP_WORDS = new Set(["The","And","But","For","Not","With","From","This","That","They","There","Then","When","Where","What","Which","While","After","Before","Into","Over","Under","Chapter","Prologue","Epilogue","Part","Book","One","Two","Three","You","Your","She","Her","His","Him","Its","Was","Were","Had","Have","Has","Are","Could","Would","Should","Will","Just","Like","Only","Even","Still","Back","Down","Here","Now","Well","How","Why","All","Some","Many","More","Most"]);
+
+function extractTopProperNames(texts, limit = 8) {
+  const counts = new Map();
+  for (const txt of texts) {
+    const matches = txt.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?\b/g) || [];
+    for (const raw of matches) {
+      const token = raw.trim();
+      if (COMMON_CAP_WORDS.has(token) || COMMON_CAP_WORDS.has(token.split(" ")[0])) continue;
+      counts.set(token, (counts.get(token) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .filter(([, c]) => c >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([name, count]) => ({ name, count }));
+}
+
+function summarizeSentencesOffline(plainText, maxSentences = 4) {
+  const sents = (plainText || "")
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 35 && s.length <= 240);
+  if (sents.length <= maxSentences) return sents;
+  const step = Math.max(1, Math.floor((sents.length - 1) / maxSentences));
+  const picked = [sents[0]];
+  for (let i = step; i < sents.length - 1 && picked.length < maxSentences - 1; i += step) {
+    picked.push(sents[i]);
+  }
+  if (picked.length < maxSentences) picked.push(sents[sents.length - 1]);
+  return picked;
+}
+
+function openSmartModal(title, badgeText, bodyHtml) {
+  const modal = document.getElementById("smartInsightModal");
+  const titleEl = document.getElementById("smartInsightTitle");
+  const badgeEl = document.getElementById("smartInsightBadge");
+  const bodyEl = document.getElementById("smartInsightBody");
+  if (!modal || !bodyEl) return;
+  if (titleEl) titleEl.textContent = title;
+  if (badgeEl) badgeEl.textContent = badgeText;
+  bodyEl.innerHTML = bodyHtml;
+  openModal(modal);
+  return bodyEl;
+}
+
+async function queryOptionalGemini(prompt) {
+  const key = localStorage.getItem("lumina_gemini_key");
+  if (!key) return null;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function openStoryRecap() {
+  if (!isFallbackMode || fallbackChapters.length === 0) {
+    showToast("Open an EPUB book first to view Story Recap.");
+    return;
+  }
+  const safeMaxIdx = Math.max(0, Math.min(fallbackCurrentChapterIndex, fallbackChapters.length - 1));
+  const startScan = Math.max(0, safeMaxIdx - 12);
+  const recentTexts = [];
+  for (let i = startScan; i <= safeMaxIdx; i++) {
+    recentTexts.push(await getChapterPlainText(i));
+  }
+
+  const prevText = safeMaxIdx > 0 ? recentTexts[recentTexts.length - 2] : recentTexts[0];
+  const curText = recentTexts[recentTexts.length - 1] || "";
+  const keyBeats = summarizeSentencesOffline(prevText || curText, 4);
+  const cast = extractTopProperNames(recentTexts, 8);
+  const curLabel = getFallbackChapterLabel(fallbackChapters[safeMaxIdx]);
+  const prevLabel = safeMaxIdx > 0 ? getFallbackChapterLabel(fallbackChapters[safeMaxIdx - 1]) : curLabel;
+  const hasKey = !!localStorage.getItem("lumina_gemini_key");
+
+  const bodyHtml = `
+    <div class="insight-block">
+      <h4>Where You Left Off (Chapters 1 – ${safeMaxIdx + 1})</h4>
+      <p>Currently at <strong>${escapeHtml(curLabel)}</strong> (${currentPercentage}% of book). Nothing past your current chapter was scanned.</p>
+    </div>
+    <div class="insight-block">
+      <h4>Key Story Beats (${escapeHtml(prevLabel)})</h4>
+      <ul class="insight-list">${keyBeats.map((s) => `<li>${escapeHtml(s)}</li>`).join("") || "<li>Ready to begin this chapter.</li>"}</ul>
+    </div>
+    <div class="insight-block">
+      <h4>Active Cast So Far — Tap Any Name</h4>
+      <div class="cast-chips">
+        ${cast.map((c) => `<button type="button" class="cast-chip" data-char="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.count})</button>`).join("") || "<span class=\"empty-hint\">No recurring names extracted yet.</span>"}
+      </div>
+    </div>
+    ${hasKey ? `<div id="aiRecapArea"><button type="button" class="btn btn-primary full-width" id="btnAiDeepRecap">Generate AI Catch-Up Summary (Spoiler-Free)</button></div>` : `<p class="empty-hint">Works 100% offline. Optional: add a Gemini API key in Appearance Settings for generative AI recaps.</p>`}
+  `;
+
+  const bodyEl = openSmartModal("Spoiler-Free Catch-Up", `Ch. 1–${safeMaxIdx + 1} Only`, bodyHtml);
+  if (!bodyEl) return;
+
+  bodyEl.querySelectorAll(".cast-chip").forEach((chip) => {
+    chip.onclick = () => openCharacterLookup(chip.dataset.char);
+  });
+
+  const aiBtn = document.getElementById("btnAiDeepRecap");
+  if (aiBtn) {
+    aiBtn.onclick = async () => {
+      aiBtn.disabled = true;
+      aiBtn.textContent = "Synthesizing spoiler-free recap...";
+      const contextSlice = recentTexts.slice(-2).join("\n").slice(0, 8000);
+      const reply = await queryOptionalGemini(`Give a concise, 4-bullet spoiler-free "Previously in the story" recap based ONLY on this text up to the reader's current chapter:\n\n${contextSlice}`);
+      const area = document.getElementById("aiRecapArea");
+      if (area) {
+        area.innerHTML = reply
+          ? `<div class="insight-block"><h4>AI Catch-Up</h4><p style="white-space:pre-line;">${escapeHtml(reply)}</p></div>`
+          : `<p class="empty-hint">AI request failed or offline — offline beats above remain accurate.</p>`;
+      }
+    };
+  }
+}
+
+async function openCharacterLookup(rawQuery) {
+  const query = (rawQuery || "").replace(/[^a-zA-Z0-9\s'-]/g, "").trim();
+  if (!query || !isFallbackMode) {
+    showToast("Select a character name while reading a book.");
+    return;
+  }
+  const safeMaxIdx = Math.max(0, fallbackCurrentChapterIndex);
+  const qLower = query.toLowerCase();
+  let firstCh = -1;
+  let firstSnippet = "";
+  let totalMentions = 0;
+  const recentSnippets = [];
+
+  for (let i = 0; i <= safeMaxIdx; i++) {
+    const plain = await getChapterPlainText(i);
+    if (!plain) continue;
+    const lower = plain.toLowerCase();
+    let pos = lower.indexOf(qLower);
+    while (pos !== -1) {
+      totalMentions++;
+      const sStart = Math.max(0, plain.lastIndexOf(".", pos) + 1);
+      const sEnd = plain.indexOf(".", pos + query.length);
+      const sent = plain.slice(sStart, sEnd === -1 ? pos + 160 : sEnd + 1).trim();
+      if (firstCh === -1) {
+        firstCh = i;
+        firstSnippet = sent;
+      }
+      if (recentSnippets.length < 3 || i >= safeMaxIdx - 1) {
+        recentSnippets.push({ ch: getFallbackChapterLabel(fallbackChapters[i]), chIdx: i, sent });
+        if (recentSnippets.length > 3) recentSnippets.shift();
+      }
+      pos = lower.indexOf(qLower, pos + qLower.length);
+    }
+  }
+
+  const bodyHtml = totalMentions === 0
+    ? `<div class="insight-block"><p>No prior mentions of <strong>${escapeHtml(query)}</strong> found in Chapters 1–${safeMaxIdx + 1}.</p></div>`
+    : `
+      <div class="insight-block">
+        <h4>Spoiler-Free Profile (Ch. 1 – ${safeMaxIdx + 1})</h4>
+        <p><strong>First Appeared:</strong> ${escapeHtml(getFallbackChapterLabel(fallbackChapters[firstCh]))} &bull; <strong>Mentions so far:</strong> ${totalMentions}</p>
+        <p style="margin-top:8px; opacity:0.9;">"${escapeHtml(firstSnippet)}"</p>
+      </div>
+      <div class="insight-block">
+        <h4>Recent Scenes Before Your Spot</h4>
+        <ul class="insight-list">${recentSnippets.map((r) => `<li><strong>${escapeHtml(r.ch)}:</strong> ${escapeHtml(r.sent)}</li>`).join("")}</ul>
+      </div>
+    `;
+
+  openSmartModal(`Who is "${query}"?`, "Spoiler-Free", bodyHtml);
+}
+
+async function openTermExplain(rawSelection) {
+  const term = (rawSelection || "").trim();
+  if (!term) return;
+  const word = term.split(/\s+/)[0].replace(/[^a-zA-Z-]/g, "");
+  const safeMaxIdx = Math.max(0, fallbackCurrentChapterIndex);
+  const curPlain = isFallbackMode ? await getChapterPlainText(safeMaxIdx) : "";
+  const idx = curPlain.toLowerCase().indexOf(term.toLowerCase());
+  const bookCtx = idx !== -1
+    ? curPlain.slice(Math.max(0, idx - 60), Math.min(curPlain.length, idx + term.length + 100)).trim()
+    : "";
+
+  const bodyEl = openSmartModal(`Explain: "${term.slice(0, 42)}"`, "Context & Lookup", `
+    ${bookCtx ? `<div class="insight-block"><h4>In This Chapter</h4><p>"...${escapeHtml(bookCtx)}..."</p></div>` : ""}
+    <div class="insight-block" id="explainDefBlock"><h4>Definition &amp; Context</h4><p>Checking dictionary...</p></div>
+  `);
+  if (!bodyEl) return;
+
+  const defEl = document.getElementById("explainDefBlock");
+  let defHtml = "";
+  if (word && word.length >= 2) {
+    try {
+      const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`);
+      if (res.ok) {
+        const data = await res.json();
+        const entry = data && data[0];
+        if (entry && entry.meanings && entry.meanings.length > 0) {
+          const m = entry.meanings[0];
+          const defs = (m.definitions || []).slice(0, 2).map((d) => `<li>${escapeHtml(d.definition)}</li>`).join("");
+          defHtml = `<h4>Dictionary (${escapeHtml(m.partOfSpeech || "word")})</h4>${entry.phonetic ? `<div class="explain-phonetic">${escapeHtml(entry.phonetic)}</div>` : ""}<ul class="insight-list">${defs}</ul>`;
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!defHtml) {
+    const aiReply = await queryOptionalGemini(`Explain "${term}" concisely for a reader in 2 sentences based on this context: "${bookCtx}"`);
+    if (aiReply) {
+      defHtml = `<h4>AI Explanation</h4><p>${escapeHtml(aiReply)}</p>`;
+    } else {
+      defHtml = `<h4>Offline Context</h4><p>Offline dictionary lookup had no network match for <strong>${escapeHtml(term)}</strong>. Use <strong>Who?</strong> if this is a character name, or <strong>Find</strong> to see all prior appearances.</p>`;
+    }
+  }
+  if (defEl) defEl.innerHTML = defHtml;
+}
+
+async function exportSyncBundle() {
+  const books = await dbGetAllBooks();
+  const payload = {
+    luminaSyncVersion: 1,
+    exportedAt: new Date().toISOString(),
+    settings: currentSettings,
+    stats: localStorage.getItem("lumina_stats_v1") ? JSON.parse(localStorage.getItem("lumina_stats_v1")) : null,
+    books: books.map((b) => ({
+      title: b.title,
+      author: b.author,
+      chapterIndex: b.chapterIndex || 0,
+      chapterScrollRatio: b.chapterScrollRatio || 0,
+      percentage: b.percentage || 0,
+      lastChapterTitle: b.lastChapterTitle || "",
+      isFavorite: !!b.isFavorite,
+      bookmarks: JSON.parse(localStorage.getItem(`lumina_bookmarks_${b.id}`) || "[]"),
+      highlights: JSON.parse(localStorage.getItem(`lumina_highlights_${b.id}`) || "[]")
+    }))
+  };
+  const json = JSON.stringify(payload, null, 2);
+  try {
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lumina-sync-${getTodayKey()}.lumina-sync.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Exported sync bundle (.lumina-sync.json)");
+  } catch (_) {
+    await navigator.clipboard.writeText(json).catch(() => {});
+    showToast("Sync JSON copied to clipboard");
+  }
+}
+
+async function importSyncBundle(file) {
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data || !Array.isArray(data.books)) throw new Error("Invalid bundle");
+    if (data.settings) {
+      currentSettings = { ...defaultSettings, ...data.settings };
+      applyVisualSettings();
+      saveUserSettings();
+    }
+    if (data.stats) localStorage.setItem("lumina_stats_v1", JSON.stringify(data.stats));
+
+    const existing = await dbGetAllBooks();
+    let updatedCount = 0;
+    for (const remote of data.books) {
+      const localMatch = existing.find((b) => (b.title || "").toLowerCase() === (remote.title || "").toLowerCase());
+      if (localMatch) {
+        localMatch.chapterIndex = remote.chapterIndex || 0;
+        localMatch.chapterScrollRatio = remote.chapterScrollRatio || 0;
+        localMatch.percentage = remote.percentage || 0;
+        localMatch.lastChapterTitle = remote.lastChapterTitle || "";
+        localMatch.isFavorite = !!remote.isFavorite;
+        await dbSaveBook(localMatch);
+        if (Array.isArray(remote.bookmarks)) localStorage.setItem(`lumina_bookmarks_${localMatch.id}`, JSON.stringify(remote.bookmarks));
+        if (Array.isArray(remote.highlights)) localStorage.setItem(`lumina_highlights_${localMatch.id}`, JSON.stringify(remote.highlights));
+        updatedCount++;
+      }
+    }
+    closeAllModals();
+    renderSanctuaryStats();
+    await renderBookshelf(shelfSearchInput.value);
+    showToast(`Synced settings & ${updatedCount} matching book(s)!`);
+  } catch (_) {
+    showToast("Invalid sync file — choose a .lumina-sync.json file");
+  }
 }
