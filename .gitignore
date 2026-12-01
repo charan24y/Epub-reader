@@ -5,6 +5,8 @@ Thumbs.db
 .vscode/
 .idea/
 dist/
+__pycache__/
+*.pyc
 .lumina_data/
 .vercel/
 vercel-dist/
