@@ -197,6 +197,9 @@
     </div>
 
     <footer class="app-footer" id="appFooter" role="contentinfo">
+      <button type="button" class="mobile-footer-nav" id="btnMobilePrev" title="Previous Chapter" aria-label="Previous Chapter">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
       <div class="progress-container">
         <div class="progress-bar-track" id="progressTrack" role="slider" aria-label="Book reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
           <div class="progress-bar-fill" id="progressFill"></div>
@@ -209,6 +212,9 @@
           </div>
         </div>
       </div>
+      <button type="button" class="mobile-footer-nav" id="btnMobileNext" title="Next Chapter" aria-label="Next Chapter">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
     </footer>
   </div>
 
@@ -292,9 +298,18 @@
       <div class="setting-group">
         <label>Line Spacing</label>
         <div class="pill-group" id="lineSpacingPills" role="radiogroup" aria-label="Line Spacing">
-          <button type="button" class="pill" data-spacing="1.4" role="radio" aria-checked="false">Compact</button>
-          <button type="button" class="pill active" data-spacing="1.7" role="radio" aria-checked="true">Comfort</button>
-          <button type="button" class="pill" data-spacing="2.05" role="radio" aria-checked="false">Relaxed</button>
+          <button type="button" class="pill" data-spacing="1.45" role="radio" aria-checked="false">Compact</button>
+          <button type="button" class="pill active" data-spacing="1.8" role="radio" aria-checked="true">Spacious</button>
+          <button type="button" class="pill" data-spacing="2.15" role="radio" aria-checked="false">Airy</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <label>Paragraph Gap</label>
+        <div class="pill-group" id="paraSpacingPills" role="radiogroup" aria-label="Paragraph Spacing">
+          <button type="button" class="pill" data-para="1.0em" role="radio" aria-checked="false">Normal</button>
+          <button type="button" class="pill active" data-para="1.45em" role="radio" aria-checked="true">Spacious</button>
+          <button type="button" class="pill" data-para="1.9em" role="radio" aria-checked="false">Relaxed</button>
         </div>
       </div>
 

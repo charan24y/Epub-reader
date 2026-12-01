@@ -112,7 +112,8 @@ const defaultSettings = {
   theme: "theme-slate",
   font: "Georgia, 'Times New Roman', serif",
   fontSize: 19,
-  lineSpacing: 1.7,
+  lineSpacing: 1.8,
+  paraSpacing: "1.45em",
   contentWidth: "820px",
   textAlign: "left"
 };
@@ -205,6 +206,8 @@ const btnFullscreen = document.getElementById("btnFullscreen");
 const btnExitFullscreen = document.getElementById("btnExitFullscreen");
 const btnPrevPage = document.getElementById("btnPrevPage");
 const btnNextPage = document.getElementById("btnNextPage");
+const btnMobilePrev = document.getElementById("btnMobilePrev");
+const btnMobileNext = document.getElementById("btnMobileNext");
 const btnCloseToc = document.getElementById("btnCloseToc");
 const btnCloseSettings = document.getElementById("btnCloseSettings");
 const btnCloseShortcuts = document.getElementById("btnCloseShortcuts");
@@ -520,6 +523,12 @@ function applyVisualSettings() {
     btn.setAttribute("aria-checked", active ? "true" : "false");
   });
 
+  document.querySelectorAll("#paraSpacingPills .pill").forEach((btn) => {
+    const active = btn.dataset.para === (currentSettings.paraSpacing || "1.45em");
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
+  });
+
   document.querySelectorAll("#marginPills .pill").forEach((btn) => {
     const active = btn.dataset.width === currentSettings.contentWidth;
     btn.classList.toggle("active", active);
@@ -544,6 +553,8 @@ function applyVisualSettings() {
 
 function applyRenditionThemes() {
   if (!currentRendition) return;
+  const isMobile = window.innerWidth <= 768;
+  const paraGap = currentSettings.paraSpacing || "1.45em";
 
   for (const [key, palette] of Object.entries(THEMES)) {
     currentRendition.themes.register(key, {
@@ -552,7 +563,15 @@ function applyRenditionThemes() {
         "color": `${palette.text} !important`,
         "font-family": `${currentSettings.font} !important`,
         "line-height": `${currentSettings.lineSpacing} !important`,
-        "text-align": `${currentSettings.textAlign} !important`
+        "text-align": `${currentSettings.textAlign} !important`,
+        "padding": isMobile ? "22px 22px 64px !important" : "32px 44px !important",
+        "letter-spacing": "0.01em !important",
+        "word-spacing": "0.03em !important"
+      },
+      "p": {
+        "margin-top": "0 !important",
+        "margin-bottom": `${paraGap} !important`,
+        "line-height": `${currentSettings.lineSpacing} !important`
       },
       "p, span, li, a, h1, h2, h3, h4": {
         "color": `${palette.text} !important`,
@@ -699,15 +718,18 @@ async function openBookFromRecord(record) {
 
   viewerEl.innerHTML = "";
 
-  let success = false;
+  // Primary: Instant Direct Chapter Extractor (0.1s load, full mobile typography & images)
+  const directOk = await openBookWithDirectZipExtractor(record, true);
+  if (directOk) return;
 
+  // Fallback: ePub.js
   try {
     const bufferClone = record.fileData.slice(0);
     currentBook = ePub(bufferClone);
 
     await Promise.race([
       currentBook.ready,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 2500))
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000))
     ]);
 
     try {
@@ -728,11 +750,12 @@ async function openBookFromRecord(record) {
       }
     } catch (_) {}
 
+    const isMobileViewport = window.innerWidth <= 768;
     currentRendition = currentBook.renderTo("viewer", {
       width: "100%",
       height: "100%",
-      flow: "paginated",
-      spread: "auto"
+      flow: isMobileViewport ? "scrolled-doc" : "paginated",
+      spread: isMobileViewport ? "none" : "auto"
     });
 
     applyRenditionThemes();
@@ -752,23 +775,22 @@ async function openBookFromRecord(record) {
 
     btnPrevPage.disabled = false;
     btnNextPage.disabled = false;
+    if (btnMobilePrev) btnMobilePrev.disabled = false;
+    if (btnMobileNext) btnMobileNext.disabled = false;
     renderBookmarksList();
     updateBookmarkButtonState();
 
     record.lastReadAt = Date.now();
     dbSaveBook(record);
-    success = true;
 
   } catch (err) {
-    console.warn("Switching to Direct Chapter Extractor:", err);
-  }
-
-  if (!success) {
-    await openBookWithDirectZipExtractor(record);
+    console.error("Could not open EPUB:", err);
+    showToast("Could not open this file. Please ensure it is a valid, unencrypted .epub.", 3500);
+    await showBookshelfView();
   }
 }
 
-async function openBookWithDirectZipExtractor(record) {
+async function openBookWithDirectZipExtractor(record, silentOnFail = false) {
   try {
     showLoadingBookState(record.title || "Opening Book...");
     viewerEl.innerHTML = "";
@@ -779,6 +801,7 @@ async function openBookWithDirectZipExtractor(record) {
 
     let opfPath = null;
     let spineChapters = [];
+    let navHref = null;
     try {
       const containerFile = zip.file("META-INF/container.xml");
       if (containerFile) {
@@ -798,7 +821,11 @@ async function openBookWithDirectZipExtractor(record) {
           const id = it.getAttribute("id");
           const href = it.getAttribute("href");
           const mt = it.getAttribute("media-type") || "";
+          const props = it.getAttribute("properties") || "";
           if (id && href) manifest[id] = { href, mediaType: mt };
+          if (props.split(/\s+/).includes("nav") && href) {
+            navHref = resolveZipPath(opfPath, href);
+          }
         });
 
         doc.querySelectorAll("spine > itemref, itemref").forEach((ref) => {
@@ -813,6 +840,21 @@ async function openBookWithDirectZipExtractor(record) {
       }
     } catch (_) {}
 
+    // Extract chapter titles from EPUB 3 nav.xhtml if present
+    try {
+      const navKey = navHref || Object.keys(zip.files).find((k) => /(^|\/)nav\.x?html$/i.test(k));
+      if (navKey && zip.file(navKey)) {
+        const navText = await zip.file(navKey).async("string");
+        const navDoc = new DOMParser().parseFromString(navText, "text/html");
+        navDoc.querySelectorAll("nav a[href]").forEach((a) => {
+          const title = a.textContent.trim();
+          const src = a.getAttribute("href").split("#")[0].split("/").pop();
+          if (title && src && !fallbackTitlesMap[src]) fallbackTitlesMap[src] = title;
+        });
+      }
+    } catch (_) {}
+
+    // Extract chapter titles from EPUB 2 toc.ncx if present
     try {
       const ncxKey = Object.keys(zip.files).find((k) => k.toLowerCase().endsWith(".ncx"));
       if (ncxKey && zip.file(ncxKey)) {
@@ -868,11 +910,15 @@ async function openBookWithDirectZipExtractor(record) {
 
     record.lastReadAt = Date.now();
     dbSaveBook(record);
+    return true;
 
   } catch (err) {
-    console.error("Direct extractor failed:", err);
-    showToast("Could not open this file. Please ensure it is a valid, unencrypted .epub.", 3500);
-    await showBookshelfView();
+    console.warn("Direct extractor error:", err);
+    if (!silentOnFail) {
+      showToast("Could not open this file. Please ensure it is a valid, unencrypted .epub.", 3500);
+      await showBookshelfView();
+    }
+    return false;
   }
 }
 
@@ -968,9 +1014,15 @@ async function loadFallbackChapter(index) {
   const prevTitle = hasPrev ? escapeHtml(getFallbackChapterLabel(fallbackChapters[index - 1])) : "";
   const nextTitle = hasNext ? escapeHtml(getFallbackChapterLabel(fallbackChapters[index + 1])) : "";
 
+  const paraGap = currentSettings.paraSpacing || "1.45em";
   const styleTag = `
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
-      html { scroll-behavior: smooth; }
+      html {
+        scroll-behavior: smooth;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
       html, body {
         background: ${palette.bg} !important;
         color: ${palette.text} !important;
@@ -978,11 +1030,22 @@ async function loadFallbackChapter(index) {
         font-size: ${currentSettings.fontSize}px !important;
         line-height: ${currentSettings.lineSpacing} !important;
         text-align: ${currentSettings.textAlign} !important;
+        letter-spacing: 0.01em !important;
+        word-spacing: 0.025em !important;
         padding: 40px 56px 56px !important;
         margin: 0 auto !important;
         max-width: ${currentSettings.contentWidth} !important;
         box-sizing: border-box !important;
+        overflow-wrap: break-word !important;
+        word-break: break-word !important;
         transition: background 0.2s, color 0.2s !important;
+      }
+      body > div, body > section, body > article {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        max-width: 100% !important;
       }
       p, span, li, h1, h2, h3, h4, div {
         color: inherit !important;
@@ -990,20 +1053,40 @@ async function loadFallbackChapter(index) {
       }
       a { color: ${palette.accent} !important; text-decoration: underline; }
       h1, h2, h3 {
-        margin-top: 1.4em;
-        margin-bottom: 0.7em;
-        line-height: 1.3 !important;
+        margin-top: 1.5em;
+        margin-bottom: 0.8em;
+        line-height: 1.32 !important;
         letter-spacing: -0.015em;
         text-align: left !important;
       }
-      p { margin-bottom: 1.15em; }
+      p {
+        margin-top: 0 !important;
+        margin-bottom: ${paraGap} !important;
+        line-height: ${currentSettings.lineSpacing} !important;
+      }
       img, svg {
         max-width: 100% !important;
         height: auto !important;
         border-radius: 10px;
         display: block;
-        margin: 16px auto;
+        margin: 18px auto;
         box-shadow: 0 6px 20px rgba(0,0,0,0.16);
+      }
+      @media (max-width: 768px) {
+        html, body {
+          padding: 24px 22px 84px !important;
+          max-width: 100% !important;
+          letter-spacing: 0.014em !important;
+          word-spacing: 0.035em !important;
+        }
+        .lumina-chapter-nav {
+          flex-direction: column !important;
+          gap: 10px !important;
+        }
+        .lumina-nav-btn {
+          max-width: 100% !important;
+          width: 100% !important;
+        }
       }
       ::-webkit-scrollbar { width: 8px; }
       ::-webkit-scrollbar-track { background: transparent; }
@@ -1152,6 +1235,8 @@ async function loadFallbackChapter(index) {
 
   btnPrevPage.disabled = index <= 0;
   btnNextPage.disabled = index >= fallbackChapters.length - 1;
+  if (btnMobilePrev) btnMobilePrev.disabled = index <= 0;
+  if (btnMobileNext) btnMobileNext.disabled = index >= fallbackChapters.length - 1;
 
   document.querySelectorAll(".toc-item").forEach((el) => {
     el.classList.toggle("active", parseInt(el.dataset.index, 10) === index);
@@ -1640,6 +1725,8 @@ function setupEventListeners() {
   btnBackToShelf.onclick = showBookshelfView;
   btnPrevPage.onclick = prevPage;
   btnNextPage.onclick = nextPage;
+  if (btnMobilePrev) btnMobilePrev.onclick = prevPage;
+  if (btnMobileNext) btnMobileNext.onclick = nextPage;
 
   btnToc.onclick = () => toggleDrawer(tocDrawer);
   btnAppearance.onclick = () => toggleDrawer(settingsDrawer);
@@ -1775,6 +1862,14 @@ function setupEventListeners() {
   document.querySelectorAll("#lineSpacingPills .pill").forEach((btn) => {
     btn.onclick = () => {
       currentSettings.lineSpacing = parseFloat(btn.dataset.spacing);
+      applyVisualSettings();
+      saveUserSettings();
+    };
+  });
+
+  document.querySelectorAll("#paraSpacingPills .pill").forEach((btn) => {
+    btn.onclick = () => {
+      currentSettings.paraSpacing = btn.dataset.para;
       applyVisualSettings();
       saveUserSettings();
     };
